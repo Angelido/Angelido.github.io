@@ -1897,9 +1897,12 @@ li { margin-bottom: .15em; }
   /* =========================================================
      Academic Map
   ========================================================== */
+  let _mapRenderGen = 0; // incremented on each renderMap call to cancel stale rAF callbacks
+
   function renderMap() {
     const app = $('#app');
     const places = state.data.places || [];
+    const myGen = ++_mapRenderGen;
 
     const isIt = state.lang === 'it';
     const pageTitle  = isIt ? 'Mappa accademica' : 'Academic Map';
@@ -1937,18 +1940,96 @@ li { margin-bottom: .15em; }
       </section>
     `;
 
-    requestAnimationFrame(() => {
+    requestAnimationFrame(async () => {
+      if (_mapRenderGen !== myGen) return; // renderMap was called again; abort stale callback
+
       const container = document.getElementById('academic-map');
-      if (!container || typeof L === 'undefined') return;
+      if (!container) return;
 
-      const map = L.map(container, { zoomControl: true }).setView([45, 8], 5);
+      if (typeof L === 'undefined' || typeof topojson === 'undefined') {
+        container.innerHTML = '<p class="map-fallback">' +
+          (state.lang === 'it' ? 'Mappa non disponibile.' : 'Map unavailable.') + '</p>';
+        return;
+      }
 
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-        subdomains: 'abcd',
-        maxZoom: 19,
-      }).addTo(map);
+      const CARTO_KEY_PROD = 'cb1_5b61_1_90d5d5319619ecc514fc7b69'; // angelido.github.io
+      const CARTO_KEY_DEV  = 'cb1_5b69_1_4bbd34b22c6364f0ae101a07'; // localhost / 127.0.0.1
+      const CARTO_KEY = ['localhost', '127.0.0.1'].includes(location.hostname)
+        ? CARTO_KEY_DEV : CARTO_KEY_PROD;
+
+      const getThemePalette = () => {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        return {
+          ocean:      isDark ? '#1e2d3d' : '#d4e8f4',
+          land:       isDark ? '#2e2b27' : '#ede9e3',
+          border:     isDark ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.13)',
+          tileStyle:  isDark ? 'dark_all'  : 'light_all',
+        };
+      };
+
+      let palette = getThemePalette();
+
+      const map = L.map(container, { zoomControl: true, attributionControl: true });
+
+      // Dedicated pane below the tile pane (tilePane = 200) for the local fallback base
+      map.createPane('localBase');
+      map.getPane('localBase').style.zIndex = '150';
+      map.getPane('localBase').style.pointerEvents = 'none';
+
+      // Local GeoJSON base: created only when CARTO is absent or has failed
+      let geoLayer = null;
+      const addLocalBase = () => {
+        if (geoLayer) return;
+        fetch('assets/geo/countries-110m.json')
+          .then(r => r.json())
+          .then(topo => {
+            palette = getThemePalette();
+            const countries = topojson.feature(topo, topo.objects.countries);
+            geoLayer = L.geoJSON(countries, {
+              pane: 'localBase',
+              style: { fillColor: palette.land, weight: 0.6, color: palette.border, fillOpacity: 1 },
+              interactive: false,
+            }).addTo(map);
+            container.style.background = palette.ocean;
+          })
+          .catch(() => {});
+      };
+
+      if (!CARTO_KEY) {
+        // No tiles: show local base immediately
+        container.style.background = palette.ocean;
+        addLocalBase();
+      } else {
+        // Neutral background that blends with Positron / Dark Matter while tiles load
+        container.style.background = palette.tileStyle === 'dark_all' ? '#0e0e0e' : '#d4dadc';
+      }
+
+      // CARTO tile layer: added only when key is set (empty key → "API KEY REQUIRED" watermark)
+      let tileLayer = null;
+      const addTileLayer = (style) => {
+        if (tileLayer) map.removeLayer(tileLayer);
+        let errors = 0, loads = 0;
+        tileLayer = L.tileLayer(
+          `https://{s}.basemaps.cartocdn.com/rastertiles/${style}/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
+          {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+            subdomains: 'abcd',
+            maxZoom: 19,
+          }
+        );
+        tileLayer.on('tileload', () => { loads++; });
+        tileLayer.on('tileerror', () => {
+          errors++;
+          if (errors >= 5 && loads === 0) {
+            map.removeLayer(tileLayer);
+            tileLayer = null;
+            console.warn('[map] CARTO tiles failed — check key/referrer restrictions. Falling back to local map.');
+            addLocalBase();
+          }
+        });
+        tileLayer.addTo(map);
+      };
+      if (CARTO_KEY) addTileLayer(palette.tileStyle);
 
       const makeIcon = (type) => {
         const c = typeColors[type] || '#6b7280';
@@ -1993,6 +2074,33 @@ li { margin-bottom: .15em; }
           .addTo(map)
           .bindPopup(popup, { maxWidth: 290, className: 'academic-popup' });
       });
+
+      // Auto-fit to markers; fall back to Europe view if no places
+      if (places.length > 0) {
+        const bounds = L.latLngBounds(places.map(p => [p.lat, p.lng]));
+        map.fitBounds(bounds, { padding: [60, 60] });
+      } else {
+        map.setView([48, 10], 4);
+      }
+
+      // React to light/dark theme toggle while the map is in the DOM
+      const observer = new MutationObserver(() => {
+        if (!document.getElementById('academic-map')) {
+          observer.disconnect();
+          return;
+        }
+        palette = getThemePalette();
+        if (geoLayer) {
+          container.style.background = palette.ocean;
+          geoLayer.setStyle({ fillColor: palette.land, color: palette.border });
+        } else if (CARTO_KEY) {
+          container.style.background = palette.tileStyle === 'dark_all' ? '#0e0e0e' : '#d4dadc';
+        } else {
+          container.style.background = palette.ocean;
+        }
+        if (CARTO_KEY) addTileLayer(palette.tileStyle);
+      });
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     });
   }
 
