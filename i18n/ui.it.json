@@ -16,8 +16,9 @@
     "quickInfoLabel": "Info rapide"
   },
   "aboutPage": {
-  "title": "Chi sono",
-  "intro": " "
+    "title": "Chi sono",
+    "intro": " ",
+    "pathTitle": "Formazione ed esperienza"
   },
   "postsPage": {
     "title": "Post",
@@ -29,13 +30,34 @@
   },
   "research": {
     "title": "Ricerca",
-    "intro": "Qui è presentata una panoramica delle mie conferenze, pubblicazioni, interventi, progetti e interessi di ricerca",
+    "intro": "Mi occupo di compressione lossless di testo e codice sorgente: quanto si può ridurre un dato senza perdere nemmeno un simbolo? Unisco algoritmi su stringhe e modelli linguistici, dai LLM ai modelli di diffusione, per spingere più in là i limiti della compressione.",
     "sections": {
-      "publications": "Conferenze e Pubblicazioni",
-      "talks": "Talk e Workshop",
-      "schools": "Scuole",
-      "projects": "Altri Progetti",
-      "topics": "Research Topics"
+      "publications": "Pubblicazioni",
+      "talksAndSchools": "Talk e scuole",
+      "software": "Software"
+    },
+    "filterAll": "Tutti",
+    "searchPlaceholder": "Cerca pubblicazioni, talk, progetti…",
+    "noResults": "Nessun risultato per questo topic.",
+    "noResultsHint": "Rimuovi il filtro o la ricerca per vedere tutti gli elementi.",
+    "cite": {
+      "button": "Cita",
+      "copyBibtex": "Copia BibTeX",
+      "copyApa": "Copia APA",
+      "copyPlain": "Copia testo semplice",
+      "downloadBib": "Scarica file .bib",
+      "copied": "Copiato!"
+    },
+    "abstract": "Abstract",
+    "otherProjects": "Altri progetti",
+    "schoolPage": "Pagina scuola",
+    "event": "Evento",
+    "poster": "Locandina",
+    "typeLabels": {
+      "pub": "Paper",
+      "talk": "Talk",
+      "school": "Scuola",
+      "project": "Software"
     }
   },
     "experiencePage": {

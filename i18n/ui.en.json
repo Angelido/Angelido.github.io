@@ -17,7 +17,8 @@
   },
   "aboutPage": {
     "title": "About me",
-    "intro": " "
+    "intro": " ",
+    "pathTitle": "Education and experience"
   },
   "postsPage": {
     "title": "Posts",
@@ -29,13 +30,34 @@
   },
   "research": {
     "title": "Research",
-    "intro": "Here you can find an overview of my conferences, publications, talks, projects, and research interests.",
+    "intro": "I work on lossless compression of text and source code: how far can data shrink without losing a single symbol? I combine string algorithms with language models, from LLMs to diffusion models, to push the limits of compression.",
     "sections": {
-      "publications": "Conferences & Publications",
-      "talks": "Talks & Workshops",
-      "schools": "Schools",
-      "projects": "Other Projects",
-      "topics": "Research topics"
+      "publications": "Publications",
+      "talksAndSchools": "Talks and schools",
+      "software": "Software"
+    },
+    "filterAll": "All",
+    "searchPlaceholder": "Search publications, talks, projects…",
+    "noResults": "No results for this topic.",
+    "noResultsHint": "Clear the filter or search to see all items.",
+    "cite": {
+      "button": "Cite",
+      "copyBibtex": "Copy BibTeX",
+      "copyApa": "Copy APA",
+      "copyPlain": "Copy plain text",
+      "downloadBib": "Download .bib file",
+      "copied": "Copied!"
+    },
+    "abstract": "Abstract",
+    "otherProjects": "Other projects",
+    "schoolPage": "School page",
+    "event": "Event",
+    "poster": "Poster",
+    "typeLabels": {
+      "pub": "Paper",
+      "talk": "Talk",
+      "school": "School",
+      "project": "Software"
     }
   },
   "experiencePage": {

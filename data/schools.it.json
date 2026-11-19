@@ -5,7 +5,8 @@
     "type": "Summer School",
     "role": "Studente",
     "year": 2026,
-    "dates": "June 28 – July 4, 2026",
+    "dates": "28 giugno – 4 luglio 2026",
+    "sortDate": "2026-06-28",
     "location": "Lipari, Italy",
     "url": "https://complex26.liparischool.it/",
     "description": "Scuola estiva internazionale che esplora il ciclo di vita completo dei sistemi autonomi: addestramento di LLM, embedding, architetture di database vettoriali, retrieval-augmented generation (RAG) e orchestrazione multi-agente.",
@@ -22,6 +23,7 @@
       { "name": "Jennifer Pybus", "url": "https://profiles.laps.yorku.ca/profiles/jpybus/" },
       { "name": "Mark Cotè",      "url": "https://www.kcl.ac.uk/people/mark-cote" }
     ],
-    "topics": ["Agentic AI", "LLMs", "RAG", "Vector Databases", "Multi-agent Systems"]
+    "topics": ["Large Language Models (LLMs)"],
+    "keywords": ["Agentic AI", "RAG", "Vector databases", "Multi-agent systems"]
   }
 ]

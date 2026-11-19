@@ -3,35 +3,45 @@
     "title": "Bentley–McIlroy Compression Algorithm",
     "description": "Un'implementazione in C++17 dell'algoritmo Bentley–McIlroy per la compressione lossless basata su sottostringhe ripetute lunghe.",
     "repo": "https://github.com/Angelido/bentley_mcilroy",
-    "topics": ["Compressione lossless", "Algoritmi", "Algoritmi sulle stringhe"],
+    "featured": true,
+    "topics": ["Lossless compression", "Algorithms on strings"],
+    "keywords": ["Implementazione C++", "Sottostringhe ripetute"],
     "languages": ["C++", "CMake"]
+  },
+  {
+    "title": "Parallel and Distributed Implementations",
+    "description": "Implementazioni parallele e distribuite di algoritmi noti, tra cui MergeSort, Softmax e compressione dei dati tramite Miniz.",
+    "repo": "https://github.com/Angelido/SPM",
+    "featured": true,
+    "topics": ["Lossless compression"],
+    "keywords": ["Calcolo parallelo", "Algoritmi distribuiti", "MergeSort", "Miniz"],
+    "languages": ["C", "C++", "CMake", "MPI", "FastFlow"]
   },
   {
     "title": "Beamer Template Unipi",
     "description": "Un template in Beamer (LaTeX) per fare presentazioni, customizzato per l'Università di Pisa (non ufficiale!).",
     "repo": "https://github.com/Angelido/beamer-template-unipi",
-    "topics": ["LaTeX", "Beamer", "Presentazioni", "Template"],
+    "featured": false,
+    "topics": [],
+    "keywords": ["LaTeX", "Beamer", "Template"],
     "languages": ["LaTeX"]
   },
   {
     "title": "MiniHack Evolution",
     "description": "Addestramento di agenti evolutivi in ambienti NetHack tramite OpenAI Gym, utilizzando algoritmi genetici per apprendere strategie in un gridworld 15×15.",
     "repo": "https://github.com/yumetsuro/minihack-evolution",
-    "topics": ["Algoritmi evolutivi", "Algoritmi genetici", "Reinforcement learning"],
+    "featured": false,
+    "topics": [],
+    "keywords": ["Algoritmi evolutivi", "Reinforcement learning"],
     "languages": ["Python", "OpenAI Gym"]
   },
   {
-    "title": "Parallel and Distributed Implementations",
-    "description": "Implementazioni parallele e distribuite di algoritmi noti, tra cui MergeSort, Softmax e compressione dei dati tramite Miniz.",
-    "repo": "https://github.com/Angelido/SPM",
-    "topics": ["Calcolo parallelo", "Algoritmi distribuiti", "Ottimizzazione"],
-    "languages": ["C", "C++", "CMake", "MPI", "FastFlow"]
-  },
-  {
     "title": "Sentiment Analysis on Amazon Reviews",
-    "description": "Classificazione automatica del sentiment tramite LLM e topic modeling per individuare temi negativi ricorrenti, con applicazioni all’analisi dell’esperienza utente e della reputazione del brand.",
+    "description": "Classificazione automatica del sentiment tramite LLM e topic modeling per individuare temi negativi ricorrenti, con applicazioni all'analisi dell'esperienza utente e della reputazione del brand.",
     "repo": "https://github.com/Angelido/HLT-Sentiment-Analysis",
-    "topics": ["Sentiment analysis", "LLM", "Topic modeling", "NLP"],
+    "featured": false,
+    "topics": [],
+    "keywords": ["Sentiment analysis", "NLP", "Topic modeling"],
     "languages": ["Python"]
   }
 ]

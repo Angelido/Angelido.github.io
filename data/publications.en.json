@@ -7,7 +7,8 @@
     "badge": "arXiv Preprint",
     "year": 2026,
     "abstract": "We introduce Diffusion Language Models (DLMs) as the first alternative inference paradigm to autoregressive LLMs for lossless neural text compression. By addressing the algorithmic challenges of applying DLMs in the lossless setting — where the number and positions of encoded symbols per forward pass are decided dynamically — our framework advances the state of the art in lossless text compression, overcoming in particular the throughput bottleneck of autoregressive neural compressors. Experiments on enwik8 validate the approach.",
-    "topics": ["Lossless Compression", "Text Compression", "Diffusion Language Models", "Neural Compression", "Algorithms"],
+    "topics": ["Lossless compression", "Text compression", "Large Language Models (LLMs)"],
+    "keywords": ["Diffusion LMs", "Neural compression"],
     "links": [
       { "label": "arXiv", "url": "https://arxiv.org/abs/2608.11249" },
       { "label": "Paper", "url": "assets/pdf/diffuse_to_compress2026-arXiv.pdf" }
@@ -32,7 +33,8 @@
     "date": "October 6–9, 2026",
     "year": 2026,
     "abstract": "We introduce LLM-based compressors with novel symbol-ranking variants bounding predictions to the top-T ranks. Our approach outperforms prior LLM-based compressors in compression ratio (up to 37%) and throughput (40% faster) across 30 LLMs, including code-specialized and quantized models.",
-    "topics": ["Lossless Compression", "Source Code Compression", "Large Language Models", "Symbol Ranking", "Algorithms"],
+    "topics": ["Lossless compression", "Text compression", "Large Language Models (LLMs)"],
+    "keywords": ["Source code compression", "Symbol ranking"],
     "links": [
       { "label": "DOI", "url": "https://doi.org/10.1007/978-3-032-40774-0_34" },
       { "label": "arXiv", "url": "https://arxiv.org/abs/2607.24192" },
@@ -54,7 +56,8 @@
     "date": "September 10–12, 2025",
     "year": 2025,
     "abstract": "A self-supervised autoencoder approach for embedding heterogeneous clinical data into a latent space, enabling improved cardiovascular event prediction — particularly in low-label settings — compared to models trained on raw clinical data.",
-    "topics": ["AI for Medicine", "Deep Learning", "Representation Learning", "Health Informatics", "Predictive Modeling"],
+    "topics": ["AI for medicine"],
+    "keywords": ["Representation learning", "Health informatics", "Cardiovascular event prediction"],
     "links": [
       { "label": "arXiv",       "url": "https://arxiv.org/abs/2510.11257" },
       { "label": "Short Paper", "url": "assets/pdf/cibb2025-short-paper.pdf" },

@@ -170,7 +170,11 @@
     '/about': renderAbout,
     '/posts': renderPosts,
     '/research': renderResearch,
-    '/experience': renderExperience,
+    '/experience': async () => {
+      history.replaceState(null, null, '/about#path');
+      updateActiveNavLinks();
+      await renderAbout();
+    },
     '/cv': renderCV,
     '/map': renderMap,
     '/research/publications': renderPublications,
@@ -199,6 +203,9 @@
 
   function onRouteChange() {
     const path = parsePath();
+
+    // Run any page-specific cleanup registered by the previous route
+    $('#app')?._resCleanup?.();
 
     // Dynamic post route: /posts/<id>
     if (path.startsWith('/posts/') && path.split('/').length >= 3) {
@@ -861,37 +868,85 @@
 
   async function renderAbout() {
     const app = $('#app');
+    const isIt = state.lang === 'it';
+
     setPageMeta(
-      state.lang === 'it' ? 'Chi sono' : 'About me',
-      state.lang === 'it'
-        ? 'Informazioni su Angelo Nardone: formazione, interessi di ricerca e contatti.'
-        : 'About Angelo Nardone: background, research interests and contact information.'
+      isIt ? 'Chi sono' : 'About me',
+      isIt ? 'Informazioni su Angelo Nardone: formazione, interessi di ricerca e contatti.'
+           : 'About Angelo Nardone: background, research interests and contact information.'
     );
 
-    const pageTitle = state.i18n?.aboutPage?.title || 'About me';
-    const intro = state.i18n?.aboutPage?.intro || '';
+    const pageTitle  = state.i18n?.aboutPage?.title    || (isIt ? 'Chi sono' : 'About me');
+    const intro      = state.i18n?.aboutPage?.intro     || '';
+    const pathTitle  = state.i18n?.aboutPage?.pathTitle || (isIt ? 'Formazione ed esperienza' : 'Education and experience');
 
-    // Load markdown (language-specific)
     const mdPath = `data/about_me.${state.lang}.md`;
-
     let bodyHtml = '';
     try {
       const md = await fetch(mdPath).then(r => r.text());
       bodyHtml = (await renderMarkdown(md)).bodyHtml;
     } catch (e) {
-      bodyHtml = `<p class="pub-meta">${state.lang === 'it'
-        ? 'Impossibile caricare la pagina About me.'
-        : 'Unable to load the About me page.'}</p>`;
+      bodyHtml = `<p class="pub-meta">${isIt ? 'Impossibile caricare la pagina About me.' : 'Unable to load the About me page.'}</p>`;
     }
+
+    // --- build timeline ---
+    const ongoingLabel = isIt ? 'in corso' : 'ongoing';
+    const sortByToDesc = (a, b) => (b.to || '9999').localeCompare(a.to || '9999');
+    const eduItems = (state.data.education  || []).slice().sort(sortByToDesc);
+    const expItems = (state.data.experience || []).slice().sort(sortByToDesc);
+
+    // merge education (kind=edu) + experience (kind=exp), sort by `to` desc
+    const allItems = [
+      ...eduItems.map(x => ({ ...x, _kind: 'edu' })),
+      ...expItems.map(x => ({ ...x, _kind: 'exp' })),
+    ].sort(sortByToDesc);
+
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    const timelineItem = (x) => {
+      const fromY  = String(x.from || '').slice(0, 4);
+      const toRaw  = x.to || '';
+      const isOngo = !toRaw || toRaw === 'Present' || toRaw === 'present';
+      const toY    = isOngo ? ongoingLabel : String(toRaw).slice(0, 4);
+      const period = fromY ? (fromY === toY ? fromY : `${fromY}–${toY}`) : (isOngo ? ongoingLabel : toY);
+      const inst   = esc(x.institution || x.company || '');
+      const city   = esc(x.city || '');
+      const thesis = x.thesis ? `<div class="tl-detail"><span class="tl-detail-label">${esc(isIt ? 'Tesi:' : 'Thesis:')}</span> <em>${esc(x.thesis)}</em></div>` : '';
+      const grade  = x.finalGrade ? `<div class="tl-detail"><span class="tl-detail-label">${esc(isIt ? 'Voto:' : 'Grade:')}</span> <strong>${esc(x.finalGrade)}</strong></div>` : '';
+      const sup    = x.supervisor ? `<div class="tl-detail"><span class="tl-detail-label">${esc(isIt ? 'Supervisore:' : 'Supervisor:')}</span> ${renderInlineMD(x.supervisor)}</div>` : '';
+      const topic  = x.topic ? `<div class="tl-detail"><em>${esc(x.topic)}</em></div>` : '';
+
+      return `<li class="tl-item tl-item--${x._kind}">
+        <div class="tl-year">${esc(period)}</div>
+        <div class="tl-body">
+          <div class="tl-title">${esc(x.title || '')}</div>
+          ${inst ? `<div class="pub-meta">${inst}${city ? ' · ' + city : ''}</div>` : ''}
+          ${topic}${grade}${thesis}${sup}
+        </div>
+      </li>`;
+    };
 
     app.innerHTML = `
       ${pageHeaderHTML(pageTitle, intro)}
-
       <section class="section aboutme markdown-body">
         ${bodyHtml}
       </section>
+      <section class="section" id="path">
+        <h2 class="path-section-title">${esc(pathTitle)}</h2>
+        <ol class="timeline path-timeline">
+          ${allItems.map(timelineItem).join('')}
+        </ol>
+      </section>
     `;
+
     renderMath($('.section.aboutme', app));
+
+    // scroll to #path if URL says so
+    if (location.hash === '#path') {
+      requestAnimationFrame(() => {
+        document.getElementById('path')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
   }
 
   function formatPostDate(iso) {
@@ -1533,259 +1588,110 @@ li { margin-bottom: .15em; }
     win.document.close();
   }
 
+  // --- BM25 search engine for research page ---
+  function buildResearchIndex(docs) {
+    const STOP = new Set('a an the is it in on at to of for and or not with as by be was are were has have had this that these those from its their they which who what how can use using based via into than more over under il la lo i gli le un uno una di da su per tra fra e o ma non che con al del della degli delle dei nel nella nei nelle agli alle allo alla si'.split(' '));
+    const SYN = { llm: 'large language model', llms: 'large language model', dlm: 'diffusion language model', dlms: 'diffusion language model', diffusion: 'diffusion language model', medicine: 'health clinical', health: 'medicine clinical', clinical: 'medicine health', codice: 'code', compressione: 'compression', stringa: 'string', stringhe: 'string', algoritmo: 'algorithm', algoritmi: 'algorithm', scuola: 'school', estiva: 'summer' };
+    const tok = (s) => {
+      if (!s) return [];
+      return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length > 1 && !STOP.has(t));
+    };
+    const W = { title: 3, topics: 2, keywords: 2, abstract: 1, description: 1, authors: 1, venue: 1, event: 1, name: 1, talkTitle: 2, subtitle: 1 };
+    const idx = docs.map((d) => {
+      const tf = new Map();
+      Object.entries(W).forEach(([field, w]) => {
+        const val = Array.isArray(d[field]) ? d[field].join(' ') : (d[field] || '');
+        tok(val).forEach(t => tf.set(t, (tf.get(t) || 0) + w));
+      });
+      return { doc: d, tf, len: [...tf.values()].reduce((a, b) => a + b, 0) };
+    });
+    const df = new Map();
+    idx.forEach(({ tf }) => tf.forEach((_, t) => df.set(t, (df.get(t) || 0) + 1)));
+    const N = idx.length;
+    const avgLen = idx.reduce((s, { len }) => s + len, 0) / Math.max(N, 1);
+    const k1 = 1.2, b = 0.75;
+    return (q) => {
+      const qToks = new Set(tok(q).flatMap(t => {
+        const exp = [t];
+        if (SYN[t]) exp.push(...tok(SYN[t]));
+        if (t.length >= 3) df.forEach((_, term) => { if (term.startsWith(t)) exp.push(term); });
+        return exp;
+      }));
+      const sc = new Map();
+      qToks.forEach(term => {
+        const docFreq = df.get(term) || 0;
+        if (!docFreq) return;
+        const idf = Math.log((N - docFreq + 0.5) / (docFreq + 0.5) + 1);
+        idx.forEach(({ tf, len, doc }, i) => {
+          const freq = tf.get(term) || 0;
+          if (!freq) return;
+          const score = idf * freq * (k1 + 1) / (freq + k1 * (1 - b + b * len / avgLen));
+          sc.set(i, (sc.get(i) || 0) + score);
+        });
+      });
+      return [...sc.entries()].sort((a, bb) => bb[1] - a[1]).map(([i]) => idx[i].doc);
+    };
+  }
+
   function renderResearch() {
     const app = $('#app');
+    const isIt = state.lang === 'it';
+
     setPageMeta(
-      state.lang === 'it' ? 'Ricerca' : 'Research',
-      state.lang === 'it'
-        ? 'Pubblicazioni, talk, scuole estive e progetti di ricerca di Angelo Nardone.'
-        : 'Publications, talks, summer schools and research projects by Angelo Nardone.'
+      isIt ? 'Ricerca' : 'Research',
+      isIt ? 'Pubblicazioni, talk, scuole estive e progetti di ricerca di Angelo Nardone.'
+           : 'Publications, talks, summer schools and research projects by Angelo Nardone.'
     );
 
-    const pubs = (state.data.publications || []).slice().sort((a, b) => (b.year || 0) - (a.year || 0));
-    const topics = state.data.topics || [];
-    const talks = state.data.talks || [];
+    const pubs     = (state.data.publications || []).slice().sort((a, b) => (b.year || 0) - (a.year || 0));
+    const talks    = state.data.talks    || [];
+    const schools  = state.data.schools  || [];
     const projects = state.data.projects || [];
-    const schools = state.data.schools || [];
+    const taxonomy = state.data.topics   || [];
 
-    const pageTitle = state.i18n?.research?.title || 'Research';
-    const intro = state.i18n?.research?.intro || '';
+    const r       = state.i18n?.research || {};
+    const sec     = r.sections || {};
+    const pageTitle    = r.title        || (isIt ? 'Ricerca' : 'Research');
+    const pageIntro    = r.intro        || '';
+    const pubsLabel    = sec.publications    || (isIt ? 'Pubblicazioni' : 'Publications');
+    const talksLabel   = sec.talksAndSchools || (isIt ? 'Talk e scuole' : 'Talks and schools');
+    const softLabel    = sec.software        || 'Software';
+    const filterAll    = r.filterAll     || (isIt ? 'Tutti' : 'All');
+    const searchPH     = r.searchPlaceholder || (isIt ? 'Cerca…' : 'Search…');
+    const noResults    = r.noResults     || (isIt ? 'Nessun risultato.' : 'No results.');
+    const citeBtn      = r.cite?.button  || (isIt ? 'Cita' : 'Cite');
+    const citeBib      = r.cite?.copyBibtex  || 'Copy BibTeX';
+    const citeApa      = r.cite?.copyApa     || 'Copy APA';
+    const citePlain    = r.cite?.copyPlain   || 'Copy plain text';
+    const citeDl       = r.cite?.downloadBib || 'Download .bib file';
+    const copiedLbl    = r.cite?.copied  || (isIt ? 'Copiato!' : 'Copied!');
+    const abstractLbl  = r.abstract      || 'Abstract';
+    const otherProjLbl = r.otherProjects || (isIt ? 'Altri progetti' : 'Other projects');
+    const schoolPgLbl  = r.schoolPage    || (isIt ? 'Pagina scuola' : 'School page');
+    const eventLbl     = r.event         || (isIt ? 'Evento' : 'Event');
+    const posterLbl    = r.poster        || (isIt ? 'Locandina' : 'Poster');
+    const typeLabels   = r.typeLabels    || { pub: 'Paper', talk: 'Talk', school: isIt ? 'Scuola' : 'School', project: 'Software' };
+    const slabels      = isIt
+      ? { directors: 'Direttori', speakers: 'Speaker Principali', guests: 'Ospiti' }
+      : { directors: 'Directors', speakers: 'Main Speakers',      guests: 'Guests' };
 
-    const sec = state.i18n?.research?.sections || {};
-    const pubsTitle = sec.publications || 'Publications';
-    const talksTitle = sec.talks || 'Talks';
-    const projectsTitle = sec.projects || 'Projects';
-    const topicsTitle = sec.topics || 'Research topics';
-    const schoolsTitle = sec.schools || 'Schools';
-
-    const searchPH = state.i18n?.publications?.searchPlaceholder || '';
-    const allYears = state.i18n?.publications?.allYears || '';
-
-    const talksEmpty = state.i18n?.talks?.noItems || '';
-    const projEmpty = state.i18n?.projects?.noItems || '';
-    const viewOnGitHub = state.i18n?.projects?.viewOnGitHub || 'View';
-    const schoolsEmpty = state.i18n?.schools?.noItems || '';
-    const schoolLabels = state.lang === 'it'
-      ? { directors: 'Direttori', speakers: 'Speaker Principali', guests: 'Ospiti', page: 'Pagina scuola' }
-      : { directors: 'Directors', speakers: 'Main Speakers',      guests: 'Guests',  page: 'School page' };
-
-    const personLink = (p) =>
-      p.url ? `<a href="${p.url}" target="_blank" rel="noopener">${p.name}</a>` : p.name;
-
-    const peopleRow = (label, arr) =>
-      arr && arr.length
-        ? `<div class="pub-meta mt-sm"><strong>${label}:</strong> ${arr.map(personLink).join(' · ')}</div>`
-        : '';
-
-    const years = Array.from(new Set(pubs.map((p) => p.year).filter(Boolean)))
-      .sort((a, b) => b - a);
-
-    app.innerHTML = `
-      ${pageHeaderHTML(pageTitle, intro)}
-
-      <section class="section">
-        <details class="research-section research-section--pubs" open>
-          <summary>${pubsTitle} <span class="section-toggle" aria-hidden="true"></span></summary>
-          <div id="pubList" class="list"></div>
-        </details>
-
-        <details class="research-section research-section--talks">
-          <summary>${talksTitle} <span class="section-toggle" aria-hidden="true"></span></summary>
-
-            <div id="talkList">
-              ${
-                talks.length
-                  ? `<ul class="research-list">
-                    ${talks.map((t) => {
-                      const labels = state.lang === 'it'
-                        ? { event: 'Evento', poster: 'Locandina', talk: 'Talk', subtitle: 'Sottotitolo', roleTypeSep: ' • ' }
-                        : { event: 'Event',  poster: 'Poster',    talk: 'Talk', subtitle: 'Subtitle', roleTypeSep: ' • ' };
-
-                      const locationLine = [t.city, t.country].filter(Boolean).join(', ');
-                      const roleTypeLine = [t.role, t.type].filter(Boolean).join(labels.roleTypeSep);
-
-                      return `
-                        <li>
-                          <!-- 1) Workshop name -->
-                          <div><strong>${renderInlineMD(t.event || '')}</strong></div>
-
-                          <!-- 2) Institution / venue -->
-                          ${t.institution ? `
-                            <div class="pub-meta">
-                              ${renderInlineMD(t.institution)}
-                              ${t.venue ? ` — ${renderInlineMD(t.venue)}` : ''}
-                            </div>
-                          ` : ''}
-
-                          <!-- 3) City, Country (separato) -->
-                          ${locationLine ? `<div class="pub-meta">${locationLine}</div>` : ''}
-
-                          <!-- 4) Date (subito sotto, riga dedicata) -->
-                          ${t.date ? `<div class="pub-meta">${t.date}</div>` : ''}
-
-                          <!-- 5) Role + Type (non più insieme alla data) -->
-                          ${roleTypeLine ? `<div class="pub-meta mt-xs">${roleTypeLine}</div>` : ''}
-
-                          <!-- 6) Talk title -->
-                          ${t.talkTitle ? `<div class="mt-lg"><strong>${labels.talk}:</strong> ${t.talkTitle}</div>` : ''}
-
-                          <!-- 7) Subtitle con label -->
-                          ${t.subtitle ? `<div class="pub-meta"><strong>${labels.subtitle}:</strong> ${t.subtitle}</div>` : ''}
-
-                          <!-- Links -->
-                          ${(t.link || t.poster) ? `
-                            <div class="row mt-lg">
-                              ${t.link ? `<a class="btn btn-outline" href="${t.link}" target="_blank" rel="noopener">${labels.event}</a>` : ''}
-                              ${t.poster ? `<a class="btn btn-outline" href="${t.poster}" target="_blank" rel="noopener">${labels.poster}</a>` : ''}
-                            </div>
-                          ` : ''}
-                        </li>
-                      `;
-                    }).join('')}
-                    </ul>`
-                  : `<p class="pub-meta">${talksEmpty}</p>`
-              }
-            </div>
-        </details>
-
-        <details class="research-section research-section--schools">
-          <summary>${schoolsTitle} <span class="section-toggle" aria-hidden="true"></span></summary>
-          <div id="schoolList">
-            ${
-              schools.length
-                ? `<ul class="research-list">
-                    ${schools.map((s) => {
-                      const schoolTopics = Array.isArray(s.topics) ? s.topics : [];
-                      return `
-                        <li>
-                          <div>
-                            <strong>${s.name}</strong>
-                          </div>
-
-                          ${s.subtitle ? `<div class="pub-meta"><em>${s.subtitle}</em></div>` : ''}
-
-                          ${s.location ? `<div class="pub-meta">${s.location}</div>` : ''}
-
-                          ${s.dates ? `<div class="pub-meta">${s.dates}</div>` : ''}
-
-                          ${(s.role || s.type) ? `<div class="pub-meta mt-xs">${[s.role, s.type].filter(Boolean).join(' · ')}</div>` : ''}
-
-                          ${s.description ? `
-                            <div class="pub-meta mt-sm">
-                              <strong>${state.lang === 'it' ? 'Descrizione' : 'Description'}:</strong> ${s.description}
-                            </div>
-                          ` : ''}
-
-                          ${peopleRow(schoolLabels.directors, s.directors)}
-                          ${peopleRow(schoolLabels.speakers,  s.speakers)}
-                          ${peopleRow(schoolLabels.guests,    s.guests)}
-
-                          ${schoolTopics.length ? `
-                            <div class="pub-meta mt-md">
-                              <strong>${state.lang === 'it' ? 'Temi' : 'Topics'}:</strong>
-                            </div>
-                            <div class="tags mt-sm">
-                              ${schoolTopics.map((t) => `<span class="tag">${t}</span>`).join('')}
-                            </div>
-                          ` : ''}
-
-                          ${s.url ? `
-                            <div class="row mt-lg">
-                              <a class="btn btn-outline" href="${s.url}" target="_blank" rel="noopener">${schoolLabels.page}</a>
-                            </div>
-                          ` : ''}
-                        </li>
-                      `;
-                    }).join('')}
-                  </ul>`
-                : `<p class="pub-meta">${schoolsEmpty}</p>`
-            }
-          </div>
-        </details>
-
-        <details class="research-section research-section--projects">
-          <summary>${projectsTitle} <span class="section-toggle" aria-hidden="true"></span></summary>
-          <div id="projectList">
-            ${
-              projects.length
-                ? `<ul class="research-list">
-                    ${projects.map((p) => {
-                      const labels = state.lang === 'it'
-                        ? { desc: 'Descrizione', repo: 'Repository', topics: 'Temi', langs: 'Linguaggi' }
-                        : { desc: 'Description', repo: 'Code Repository', topics: 'Topics', langs: 'Languages' };
-
-                      const topics = Array.isArray(p.topics) ? p.topics : [];
-                      const langs  = Array.isArray(p.languages) ? p.languages : [];
-
-                      return `
-                        <li>
-                          <div><strong>${p.title || ''}</strong></div>
-
-                          ${p.description ? `
-                            <div class="pub-meta mt-sm">
-                                <strong>${labels.desc}:</strong> ${renderInlineMD(p.description)}
-                            </div>
-                          ` : ''}
-
-                          ${p.repo ? `
-                            <div class="pub-meta mt-sm">
-                              <strong>${labels.repo}:</strong>
-                              <a href="${p.repo}" target="_blank" rel="noopener">GitHub link</a>
-                            </div>
-                          ` : ''}
-                          ${topics.length ? `
-                            <div class="pub-meta mt-md">
-                              <strong>${labels.topics}:</strong>
-                            </div>
-                            <div class="tags mt-sm">
-                              ${topics.map((t) => `<span class="tag">${t}</span>`).join('')}
-                            </div>
-                          ` : ''}
-
-                          ${langs.length ? `
-                            <div class="pub-meta mt-lg">
-                              <strong>${labels.langs}:</strong>
-                            </div>
-                            <div class="tags mt-sm">
-                              ${langs.map((t) => `<span class="tag">${t}</span>`).join('')}
-                            </div>
-                          ` : ''}
-                        </li>
-                      `;
-                    }).join('')}
-                  </ul>`
-                : `<p class="pub-meta">${projEmpty}</p>`
-            }
-          </div>
-        </details>
-
-        <details class="research-section research-section--topics" open>
-          <summary>${topicsTitle} <span class="section-toggle" aria-hidden="true"></span></summary>
-          <div class="tags">
-            ${topics.map((t) => `<span class="tag">${t}</span>`).join('')}
-          </div>
-        </details>
-      </section>
-    `;
-
-    // --- Publications render + filter ---
-    const escHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    // helpers
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const escAttr = esc;
 
     const formatAuthors = (str) => {
       if (!str) return '';
       const authors = str.split(', ').map((name) => {
         const tokens = name.trim().split(' ');
-        if (tokens.length < 2) return name;
-        const last     = tokens[tokens.length - 1];
+        if (tokens.length < 2) return esc(name);
+        const last = tokens[tokens.length - 1];
         const initials = tokens.slice(0, -1).map((t) => t[0] + '.').join(' ');
-        const abbr     = `${initials} ${last}`;
-        return abbr === 'A. Nardone'
-          ? `<strong>${abbr}</strong>`
-          : abbr;
+        const abbr = `${initials} ${last}`;
+        return abbr === 'A. Nardone' ? `<strong>${esc(abbr)}</strong>` : esc(abbr);
       });
       if (authors.length === 1) return authors[0];
-      if (authors.length === 2) return authors.join(' and ');
-      return authors.slice(0, -1).join(', ') + ', and ' + authors[authors.length - 1];
+      if (authors.length === 2) return authors.join(isIt ? ' e ' : ' and ');
+      return authors.slice(0, -1).join(', ') + (isIt ? ' e ' : ', and ') + authors[authors.length - 1];
     };
 
     const peerReviewedStatuses = new Set(['to appear', 'published', 'in pubblicazione', 'pubblicato']);
@@ -1796,102 +1702,483 @@ li { margin-bottom: .15em; }
         : `<span class="pub-review-badge pub-review-badge--preprint">● Preprint</span>`;
     };
 
-    const renderPubs = (items) => {
-      const isIt = state.lang === 'it';
-      const topicsLabel = isIt ? 'Temi' : 'Topics';
+    const personLink = (p) => p.url
+      ? `<a href="${escAttr(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a>`
+      : esc(p.name);
+    const peopleRow = (label, arr) => arr?.length
+      ? `<div class="pub-meta"><strong>${esc(label)}:</strong> ${arr.map(personLink).join(' · ')}</div>` : '';
 
-      $('#pubList').innerHTML = items.length
-        ? `<ul class="research-list">
-            ${items.map((p) => {
-              const venueFull    = [p.venue, p.venueShort ? `(${p.venueShort})` : null].filter(Boolean).join(' ');
-              const locationDate = [[p.city, p.country].filter(Boolean).join(', '), p.date].filter(Boolean).join(' · ');
-              const badge        = [p.year, p.badge].filter(Boolean).join(' · ');
-              const authorsHtml  = formatAuthors(p.authors);
-              const topics       = Array.isArray(p.topics) ? p.topics : [];
-              const links        = Array.isArray(p.links) ? p.links.filter((l) => l.url) : [];
+    // merge talks+schools, sort desc by sortDate
+    const tsItems = [
+      ...talks.map(t => ({ ...t, _kind: 'talk' })),
+      ...schools.map(s => ({ ...s, _kind: 'school' })),
+    ].sort((a, b) => (b.sortDate || '').localeCompare(a.sortDate || ''));
 
-              return `
-                <li>
-                  <details class="pub-details">
-                    <summary>
-                      <div class="pub-summary-body">
-                        <div><strong>${p.title}</strong></div>
-                        ${authorsHtml ? `<div class="pub-meta">${authorsHtml}</div>` : ''}
-                        ${p.status    ? `<div class="pub-meta">${reviewBadge(p.status)}</div>` : ''}
-                        ${venueFull   ? `<div class="pub-meta pub-meta--venue">${p.venueLink ? `<a class="inline-link" href="${p.venueLink}" target="_blank" rel="noopener">${venueFull}</a>` : venueFull}</div>` : ''}
-                        ${badge       ? `<div class="pub-meta">${badge}</div>` : ''}
-                      </div>
-                      <span class="pub-toggle" aria-hidden="true"></span>
-                    </summary>
-                    <div class="pub-expanded">
-                      ${locationDate ? `<div class="pub-meta mt-xs">${locationDate}</div>` : ''}
-                      ${p.publisher ? `<div class="pub-meta">${p.publisher}</div>` : ''}
+    const featuredProjects = projects.filter(p => p.featured);
+    const otherProjects    = projects.filter(p => !p.featured);
 
-                      ${p.abstract ? `
-                        <div class="pub-meta mt-sm">
-                          <strong>Abstract:</strong> ${p.abstract}
-                        </div>
-                      ` : ''}
+    // topic counts across all sections
+    const countTopic = (topic) =>
+      pubs.filter(p => (p.topics||[]).includes(topic)).length +
+      talks.filter(t => (t.topics||[]).includes(topic)).length +
+      schools.filter(s => (s.topics||[]).includes(topic)).length +
+      projects.filter(p => (p.topics||[]).includes(topic)).length;
 
-                      ${p.bibtex ? `
-                        <details class="bibtex-details mt-lg">
-                          <summary class="pub-meta"><strong>BibTeX</strong> <span class="bibtex-caret" aria-hidden="true"></span></summary>
-                          <div class="code-block bibtex-code-block">
-                            <span class="code-block-lang-badge">bibtex</span>
-                            <button class="code-block-copy" type="button" aria-label="Copy BibTeX">
-                              <svg class="copy-icon copy-icon--default" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                                <rect x="4" y="4" width="9" height="11" rx="1.5" stroke="currentColor" stroke-width="1.4"/>
-                                <path d="M3 10.5H2.5A1.5 1.5 0 0 1 1 9V2.5A1.5 1.5 0 0 1 2.5 1H9A1.5 1.5 0 0 1 10.5 2.5V3" stroke="currentColor" stroke-width="1.4"/>
-                              </svg>
-                              <svg class="copy-icon copy-icon--check" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                                <polyline points="2,8 6,12 14,4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                              </svg>
-                              <span class="copy-label">Copy</span>
-                            </button>
-                            <pre><code>${escHtml(p.bibtex)}</code></pre>
-                          </div>
-                        </details>
-                      ` : ''}
+    const topicsWithCount = taxonomy.map(t => ({ topic: t, count: countTopic(t) })).filter(x => x.count > 0);
+    const totalCount = pubs.length + tsItems.length + projects.length;
 
-                      ${topics.length ? `
-                        <div class="pub-meta mt-lg"><strong>${topicsLabel}:</strong></div>
-                        <div class="tags mt-sm">
-                          ${topics.map((t) => `<span class="tag">${t}</span>`).join('')}
-                        </div>
-                      ` : ''}
-                    </div>
-                  </details>
+    // BM25 index
+    const allIndexItems = [
+      ...pubs.map(p => ({ ...p, _kind: 'pub' })),
+      ...tsItems,
+      ...projects.map(p => ({ ...p, _kind: 'project' })),
+    ];
+    const searchFn = buildResearchIndex(allIndexItems);
 
-                  ${links.length ? `
-                    <div class="row mt-sm">
-                      ${links.map((l) => `<a class="btn btn-outline" href="${l.url}" target="_blank" rel="noopener">${l.label}</a>`).join('')}
-                    </div>
-                  ` : ''}
-                </li>
-              `;
-            }).join('')}
-          </ul>`
-        : `<p class="pub-meta"></p>`;
+    // pub year groups
+    const years = [...new Set(pubs.map(p => p.year).filter(Boolean))].sort((a, b) => b - a);
+
+    // cite generation
+    const buildBibtex = (p) => {
+      if (p.bibtex) return p.bibtex;
+      const key = `${(p.authors||'').split(',')[0].split(' ').pop().toLowerCase()}${p.year||''}`;
+      const type = peerReviewedStatuses.has((p.status||'').toLowerCase()) ? 'inproceedings' : 'misc';
+      const lines = [`@${type}{${key},`, `  title={${p.title||''}},`, `  author={${p.authors||''}},`, `  year={${p.year||''}}`];
+      if (p.venue) lines.push(`  booktitle={${p.venue}},`);
+      if (p.pages) lines.push(`  pages={${p.pages.replace('–','--')}},`);
+      if (p.doi)   lines.push(`  doi={${p.doi}},`);
+      return lines.join('\n') + '\n}';
     };
 
-    const filterPubs = () => {
-      const q = ($('#pubQ').value || '').toLowerCase();
-      const y = $('#pubYear').value;
-
-      const res = pubs.filter((p) =>
-        (!y || String(p.year) === String(y)) &&
-        (
-          (p.title      || '').toLowerCase().includes(q) ||
-          (p.authors    || '').toLowerCase().includes(q) ||
-          (p.venue      || '').toLowerCase().includes(q) ||
-          (p.venueShort || '').toLowerCase().includes(q)
-        )
-      );
-
-      renderPubs(res);
+    const buildAPA = (p) => {
+      const authorsAPA = (p.authors||'').split(', ').map(name => {
+        const parts = name.trim().split(' ');
+        if (parts.length < 2) return name;
+        const last = parts[parts.length - 1];
+        const inits = parts.slice(0, -1).map(t => t[0] + '.').join(' ');
+        return `${last}, ${inits}`;
+      });
+      const authStr = authorsAPA.length <= 2
+        ? authorsAPA.join(', & ')
+        : authorsAPA.slice(0, -1).join(', ') + ', & ' + authorsAPA[authorsAPA.length - 1];
+      const venue = p.proceedings || p.venueShort || p.venue || '';
+      const pages = p.pages ? `, pp. ${p.pages}` : '';
+      const pub   = p.publisher ? ` ${p.publisher}.` : '';
+      const doi   = p.doi ? ` https://doi.org/${p.doi}` : '';
+      return `${authStr} (${p.year||''}). ${p.title||''}. ${venue}${pages}.${pub}${doi}`;
     };
 
-    renderPubs(pubs);
+    const buildPlain = (p) => {
+      const doi = p.doi ? ` DOI: ${p.doi}` : '';
+      const venue = p.proceedings || p.venueShort || p.venue || '';
+      const pages = p.pages ? `, pp. ${p.pages}` : '';
+      return `${p.authors||''} (${p.year||''}). ${p.title||''}. ${venue}${pages}.${doi}`;
+    };
+
+    // async copy with feedback
+    const copyText = async (text, fbEl) => {
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = Object.assign(document.createElement('textarea'), { value: text });
+          Object.assign(ta.style, { position: 'fixed', top: '-1000px', opacity: '0' });
+          document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+        }
+        if (fbEl) { fbEl.textContent = copiedLbl; setTimeout(() => { fbEl.textContent = ''; }, 2200); }
+      } catch (e) { /* silent */ }
+    };
+
+    // pub HTML
+    const pubHtml = (p, globalIdx) => {
+      const metaParts = [p.year, p.venueShort, p.proceedings || (p.publisher ? p.publisher + (p.pages ? ', pp. ' + p.pages : '') : null)].filter(Boolean).join(' · ');
+      const topicChips = (p.topics||[]).map(t => `<span class="res-topic-chip">${esc(t)}</span>`).join('');
+      const kwChips    = (p.keywords||[]).map(k => `<span class="res-kw-chip">${esc(k)}</span>`).join('');
+      const links      = (p.links||[]).filter(l => l.url);
+      const linkBtns   = links.map(l => `<a class="res-btn${l.label==='DOI'?' res-btn--doi':''}" href="${escAttr(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('');
+      const citeMenu   = `<div class="res-cite-wrap" data-idx="${globalIdx}">
+        <button class="res-btn res-btn--cite" aria-expanded="false" aria-haspopup="menu" type="button">
+          ${esc(citeBtn)}<svg class="res-cite-caret" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="res-cite-menu" role="menu" hidden>
+          <button class="res-cite-item" role="menuitem" data-action="copy-bibtex">${esc(citeBib)}</button>
+          <button class="res-cite-item" role="menuitem" data-action="copy-apa">${esc(citeApa)}</button>
+          <button class="res-cite-item" role="menuitem" data-action="copy-plain">${esc(citePlain)}</button>
+          <button class="res-cite-item" role="menuitem" data-action="download-bib">${esc(citeDl)}</button>
+        </div>
+      </div>`;
+      const absBtn = p.abstract
+        ? `<button class="res-btn res-btn--abstract" aria-expanded="false" type="button">${esc(abstractLbl)}</button>` : '';
+
+      return `<li class="res-pub" data-pub-idx="${globalIdx}" data-topics='${JSON.stringify(p.topics||[])}'>
+        ${metaParts ? `<div class="pub-meta res-pub-meta-line">${esc(metaParts)}</div>` : ''}
+        ${reviewBadge(p.status)}
+        <h3 class="res-pub-title">${esc(p.title)}</h3>
+        <div class="res-pub-authors pub-meta">${formatAuthors(p.authors)}</div>
+        ${(topicChips||kwChips) ? `<div class="res-pub-tags">${topicChips}${kwChips}</div>` : ''}
+        <div class="res-pub-buttons">${linkBtns}${citeMenu}${absBtn}</div>
+        ${p.abstract ? `<div class="res-pub-abstract" hidden><p>${esc(p.abstract)}</p></div>` : ''}
+        <div class="res-cite-feedback" aria-live="polite" aria-atomic="true"></div>
+      </li>`;
+    };
+
+    const pubYearGroups = years.map(year => {
+      const yPubs = pubs.filter(p => p.year === year);
+      return `<div class="res-year-group" data-year="${year}">
+        <div class="res-year-sep"><span>${year}</span></div>
+        <ul class="res-pub-list">${yPubs.map(p => pubHtml(p, pubs.indexOf(p))).join('')}</ul>
+      </div>`;
+    }).join('');
+
+    // talks+schools item HTML
+    const tsHtml = (item, idx) => {
+      const isTalk  = item._kind === 'talk';
+      const name    = item.event || item.name || '';
+      const badge   = isTalk ? (isIt ? 'Talk' : 'Talk') : (isIt ? 'Scuola' : 'School');
+      const loc     = isTalk ? [item.city, item.country].filter(Boolean).join(', ') : (item.location || '');
+      const dateStr = isTalk ? (item.date || '') : (item.dates || '');
+      const tArr    = item.topics || [];
+
+      let expandedHtml = '';
+      if (isTalk) {
+        expandedHtml = `
+          ${item.talkTitle  ? `<div class="pub-meta"><strong>Talk:</strong> ${esc(item.talkTitle)}</div>` : ''}
+          ${item.subtitle   ? `<div class="pub-meta"><em>${esc(item.subtitle)}</em></div>` : ''}
+          ${item.institution ? `<div class="pub-meta">${esc(item.institution)}</div>` : ''}
+          ${(item.role||item.type) ? `<div class="pub-meta">${esc([item.role,item.type].filter(Boolean).join(' · '))}</div>` : ''}
+          ${(item.link||item.poster) ? `<div class="res-ts-actions">
+            ${item.link   ? `<a class="res-btn" href="${escAttr(item.link)}"   target="_blank" rel="noopener">${esc(eventLbl)}</a>` : ''}
+            ${item.poster ? `<a class="res-btn" href="${escAttr(item.poster)}" target="_blank" rel="noopener">${esc(posterLbl)}</a>` : ''}
+          </div>` : ''}`;
+      } else {
+        expandedHtml = `
+          ${item.subtitle   ? `<div class="pub-meta"><em>${esc(item.subtitle)}</em></div>` : ''}
+          ${(item.role||item.type) ? `<div class="pub-meta">${esc([item.role,item.type].filter(Boolean).join(' · '))}</div>` : ''}
+          ${item.description ? `<div class="pub-meta">${esc(item.description)}</div>` : ''}
+          ${peopleRow(slabels.directors, item.directors)}
+          ${peopleRow(slabels.speakers,  item.speakers)}
+          ${peopleRow(slabels.guests,    item.guests)}
+          ${item.url ? `<div class="res-ts-actions"><a class="res-btn" href="${escAttr(item.url)}" target="_blank" rel="noopener">${esc(schoolPgLbl)}</a></div>` : ''}`;
+      }
+
+      return `<li class="res-ts-item" data-ts-idx="${idx}" data-topics='${JSON.stringify(tArr)}'>
+        <div class="res-ts-row">
+          <span class="res-ts-date">${esc(dateStr)}</span>
+          <div class="res-ts-main">
+            <strong>${esc(name)}</strong>
+            <span class="res-ts-badge">${badge}</span>
+            ${loc ? `<span class="res-ts-loc">${esc(loc)}</span>` : ''}
+          </div>
+          <button class="res-expand-btn" aria-expanded="false" aria-controls="ts-${idx}" type="button">
+            <svg viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <div id="ts-${idx}" class="res-ts-expanded" hidden>${expandedHtml}</div>
+      </li>`;
+    };
+
+    const featuredProjHtml = (p) => {
+      const tChips = (p.topics||[]).map(t => `<span class="res-topic-chip">${esc(t)}</span>`).join('');
+      const kChips = (p.keywords||[]).map(k => `<span class="res-kw-chip">${esc(k)}</span>`).join('');
+      const lChips = (p.languages||[]).map(l => `<span class="res-lang-chip">${esc(l)}</span>`).join('');
+      return `<div class="res-proj-card" data-topics='${JSON.stringify(p.topics||[])}'>
+        <h3 class="res-proj-title">${esc(p.title)}</h3>
+        ${p.description ? `<p class="pub-meta res-proj-desc">${esc(p.description)}</p>` : ''}
+        ${(tChips||kChips||lChips) ? `<div class="res-proj-tags">${tChips}${kChips}${lChips}</div>` : ''}
+        ${p.repo ? `<div class="res-proj-actions"><a class="res-btn" href="${escAttr(p.repo)}" target="_blank" rel="noopener">GitHub</a></div>` : ''}
+      </div>`;
+    };
+
+    const otherProjHtml = (p) => {
+      const tChips = (p.topics||[]).map(t => `<span class="res-topic-chip">${esc(t)}</span>`).join('');
+      const kChips = (p.keywords||[]).map(k => `<span class="res-kw-chip">${esc(k)}</span>`).join('');
+      const lChips = (p.languages||[]).map(l => `<span class="res-lang-chip">${esc(l)}</span>`).join('');
+      return `<li class="res-other-proj" data-topics='${JSON.stringify(p.topics||[])}'>
+        <strong>${esc(p.title)}</strong>
+        ${p.description ? `<div class="pub-meta">${esc(p.description)}</div>` : ''}
+        ${(tChips||kChips||lChips) ? `<div class="res-proj-tags">${tChips}${kChips}${lChips}</div>` : ''}
+        ${p.repo ? `<a class="res-btn" href="${escAttr(p.repo)}" target="_blank" rel="noopener">GitHub</a>` : ''}
+      </li>`;
+    };
+
+    // main HTML
+    app.innerHTML = `
+      ${pageHeaderHTML(pageTitle, pageIntro)}
+      <section class="section research-page">
+
+        <div class="res-filter-bar">
+          <div class="res-tags-row" role="group" aria-label="${esc(isIt ? 'Filtra per topic' : 'Filter by topic')}">
+            <button class="res-tag res-tag--active" data-topic="" aria-pressed="true" type="button">
+              ${esc(filterAll)} <span class="res-tag-count">${totalCount}</span>
+            </button>
+            ${topicsWithCount.map(x => `
+              <button class="res-tag" data-topic="${escAttr(x.topic)}" aria-pressed="false" type="button">
+                ${esc(x.topic)} <span class="res-tag-count">${x.count}</span>
+              </button>`).join('')}
+          </div>
+          <div class="res-search-wrap">
+            <svg class="res-search-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5" stroke="currentColor" stroke-width="1.5"/><line x1="12" y1="12" x2="16" y2="16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <input type="search" id="resQ" class="res-search-input" placeholder="${escAttr(searchPH)}" aria-label="${esc(isIt ? 'Cerca nella ricerca' : 'Search research')}" autocomplete="off" spellcheck="false">
+            <button class="res-search-clear" id="resQClear" type="button" aria-label="${esc(isIt ? 'Cancella ricerca' : 'Clear search')}" hidden>
+              <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><line x1="1" y1="1" x2="13" y2="13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><line x1="13" y1="1" x2="1" y2="13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <nav class="res-subnav" aria-label="${esc(isIt ? 'Sezioni ricerca' : 'Research sections')}">
+          <a href="#res-pubs"     class="res-subnav-link" data-section="res-pubs">${esc(pubsLabel)} <span class="res-subnav-count">(${pubs.length})</span></a>
+          <a href="#res-talks"    class="res-subnav-link" data-section="res-talks">${esc(talksLabel)} <span class="res-subnav-count">(${tsItems.length})</span></a>
+          <a href="#res-software" class="res-subnav-link" data-section="res-software">${esc(softLabel)} <span class="res-subnav-count">(${projects.length})</span></a>
+        </nav>
+
+        <section id="res-pubs" class="res-section">
+          <h2>${esc(pubsLabel)}</h2>
+          <div id="resPubContent">${pubYearGroups}</div>
+          <p class="res-no-results" id="resPubNoRes" hidden>${esc(noResults)}</p>
+        </section>
+
+        <section id="res-talks" class="res-section">
+          <h2>${esc(talksLabel)}</h2>
+          <ul class="res-ts-list" id="resTsList">
+            ${tsItems.map((item, i) => tsHtml(item, i)).join('')}
+          </ul>
+          <p class="res-no-results" id="resTsNoRes" hidden>${esc(noResults)}</p>
+        </section>
+
+        <section id="res-software" class="res-section">
+          <h2>${esc(softLabel)}</h2>
+          <div class="res-soft-featured" id="resSoftFeatured">
+            ${featuredProjects.map(featuredProjHtml).join('')}
+          </div>
+          ${otherProjects.length ? `
+            <details class="res-other-wrap">
+              <summary class="res-other-summary">${esc(otherProjLbl)} <span class="section-toggle" aria-hidden="true"></span></summary>
+              <ul class="res-other-list">${otherProjects.map(otherProjHtml).join('')}</ul>
+            </details>` : ''}
+          <p class="res-no-results" id="resSoftNoRes" hidden>${esc(noResults)}</p>
+        </section>
+
+        <div id="resSearchView" class="res-search-view" hidden>
+          <ul class="res-search-results" id="resSearchList"></ul>
+          <p class="res-no-results" id="resSearchNoRes" hidden>${esc(noResults)}</p>
+        </div>
+
+        <div aria-live="polite" class="visually-hidden" id="resStatus"></div>
+      </section>
+    `;
+
+    // ---- event wiring ----
+
+    let activeTopic = '';
+    let searchQuery = '';
+
+    const sections = ['res-pubs', 'res-talks', 'res-software'];
+
+    const applyFilter = () => {
+      const isSearch = searchQuery.length >= 2;
+      $$('#res-pubs, #res-talks, #res-software').forEach(s => { s.hidden = isSearch; });
+      const sv = $('#resSearchView');
+      sv.hidden = !isSearch;
+
+      if (isSearch) {
+        let results = searchFn(searchQuery);
+        if (activeTopic) results = results.filter(d => (d.topics||[]).includes(activeTopic));
+        const noRes = $('#resSearchNoRes');
+        const list  = $('#resSearchList');
+        if (!results.length) { list.innerHTML = ''; noRes.hidden = false; return; }
+        noRes.hidden = true;
+        list.innerHTML = results.map(d => {
+          const kind = d._kind;
+          const typeLbl = kind === 'pub' ? typeLabels.pub : kind === 'talk' ? typeLabels.talk : kind === 'school' ? typeLabels.school : typeLabels.project;
+          const name  = d.title || d.event || d.name || '';
+          const sub   = kind === 'pub'
+            ? formatAuthors(d.authors)
+            : (kind === 'talk' ? esc([d.role, d.institution, d.date].filter(Boolean).join(' · '))
+              : kind === 'school' ? esc([d.role, d.location, d.dates].filter(Boolean).join(' · '))
+              : esc(d.description || ''));
+          return `<li class="res-sr-item">
+            <span class="res-sr-type">${esc(typeLbl)}</span>
+            <div class="res-sr-name">${esc(name)}</div>
+            ${sub ? `<div class="pub-meta">${sub}</div>` : ''}
+          </li>`;
+        }).join('');
+        return;
+      }
+
+      // filter mode
+      $$('.res-pub').forEach(el => {
+        const t = JSON.parse(el.dataset.topics || '[]');
+        el.hidden = !(!activeTopic || t.includes(activeTopic));
+      });
+      $$('.res-year-group').forEach(grp => {
+        grp.hidden = ![...grp.querySelectorAll('.res-pub')].some(e => !e.hidden);
+      });
+      $$('.res-ts-item').forEach(el => {
+        const t = JSON.parse(el.dataset.topics || '[]');
+        el.hidden = !(!activeTopic || t.includes(activeTopic));
+      });
+      $$('.res-proj-card, .res-other-proj').forEach(el => {
+        const t = JSON.parse(el.dataset.topics || '[]');
+        el.hidden = !(!activeTopic || t.includes(activeTopic));
+      });
+
+      const pubVis  = [...$$('.res-pub')].some(e => !e.hidden);
+      const tsVis   = [...$$('.res-ts-item')].some(e => !e.hidden);
+      const softVis = [...$$('.res-proj-card, .res-other-proj')].some(e => !e.hidden);
+      $('#resPubNoRes').hidden  = pubVis;
+      $('#resTsNoRes').hidden   = tsVis;
+      $('#resSoftNoRes').hidden = softVis;
+    };
+
+    // topic tags
+    $$('.res-tag').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeTopic = btn.dataset.topic || '';
+        $$('.res-tag').forEach(b => { b.classList.toggle('res-tag--active', b === btn); b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+        applyFilter();
+      });
+    });
+
+    // search input (debounced)
+    const searchInput = $('#resQ');
+    const clearBtn    = $('#resQClear');
+    searchInput.addEventListener('input', debounce(() => {
+      searchQuery = searchInput.value.trim();
+      clearBtn.hidden = !searchQuery;
+      applyFilter();
+    }, 150));
+    clearBtn.addEventListener('click', () => {
+      searchInput.value = ''; searchQuery = ''; clearBtn.hidden = true;
+      searchInput.focus();
+      applyFilter();
+    });
+    // "/" shortcut
+    const keyHandler = (e) => {
+      if (e.key === '/' && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) {
+        e.preventDefault();
+        searchInput?.focus();
+      }
+    };
+    document.addEventListener('keydown', keyHandler);
+
+    // AbortController lets us remove all app-delegated listeners in one ac.abort()
+    const ac = new AbortController();
+    const { signal } = ac;
+
+    // abstract toggles
+    app.addEventListener('click', (e) => {
+      const btn = e.target.closest('.res-btn--abstract');
+      if (!btn) return;
+      const li  = btn.closest('.res-pub');
+      const abs = li?.querySelector('.res-pub-abstract');
+      if (!abs) return;
+      const open = btn.getAttribute('aria-expanded') === 'true';
+      btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+      abs.hidden = open;
+    }, { signal });
+
+    // expand/collapse for talks+schools
+    app.addEventListener('click', (e) => {
+      const btn = e.target.closest('.res-expand-btn');
+      if (!btn) return;
+      const ctrlId  = btn.getAttribute('aria-controls');
+      const content = document.getElementById(ctrlId);
+      if (!content) return;
+      const open = btn.getAttribute('aria-expanded') === 'true';
+      btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+      btn.classList.toggle('res-expand-btn--open', !open);
+      content.hidden = open;
+    }, { signal });
+
+    // cite dropdowns
+    app.addEventListener('click', (e) => {
+      const citeBtn2 = e.target.closest('.res-btn--cite');
+      if (citeBtn2) {
+        const wrap = citeBtn2.closest('.res-cite-wrap');
+        const menu = wrap?.querySelector('.res-cite-menu');
+        if (!menu) return;
+        const isOpen = citeBtn2.getAttribute('aria-expanded') === 'true';
+        // close all others
+        $$('.res-btn--cite').forEach(b => { b.setAttribute('aria-expanded','false'); });
+        $$('.res-cite-menu').forEach(m => { m.hidden = true; });
+        if (!isOpen) {
+          citeBtn2.setAttribute('aria-expanded', 'true');
+          menu.hidden = false;
+          menu.querySelector('.res-cite-item')?.focus();
+        }
+        return;
+      }
+
+      const item = e.target.closest('.res-cite-item');
+      if (item) {
+        const wrap    = item.closest('.res-cite-wrap');
+        const pubIdx  = Number(wrap?.dataset.idx);
+        const p       = pubs[pubIdx];
+        if (!p) return;
+        const fb = wrap.closest('.res-pub')?.querySelector('.res-cite-feedback');
+        const action = item.dataset.action;
+        if (action === 'copy-bibtex')  copyText(buildBibtex(p), fb);
+        if (action === 'copy-apa')     copyText(buildAPA(p), fb);
+        if (action === 'copy-plain')   copyText(buildPlain(p), fb);
+        if (action === 'download-bib') {
+          const blob = new Blob([buildBibtex(p)], { type: 'text/plain' });
+          const url  = URL.createObjectURL(blob);
+          const a    = Object.assign(document.createElement('a'), { href: url, download: `${(p.title||'ref').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.bib` });
+          a.click(); URL.revokeObjectURL(url);
+        }
+        // close menu
+        wrap.querySelector('.res-btn--cite')?.setAttribute('aria-expanded', 'false');
+        wrap.querySelector('.res-cite-menu').hidden = true;
+        return;
+      }
+
+      // click outside → close all cite menus
+      if (!e.target.closest('.res-cite-wrap')) {
+        $$('.res-btn--cite').forEach(b => b.setAttribute('aria-expanded', 'false'));
+        $$('.res-cite-menu').forEach(m => { m.hidden = true; });
+      }
+    }, { signal });
+
+    // keyboard nav inside cite menus
+    app.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const openWrap = app.querySelector('.res-btn--cite[aria-expanded="true"]')?.closest('.res-cite-wrap');
+        if (openWrap) {
+          openWrap.querySelector('.res-btn--cite').setAttribute('aria-expanded', 'false');
+          openWrap.querySelector('.res-cite-menu').hidden = true;
+          openWrap.querySelector('.res-btn--cite')?.focus();
+        }
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const menu = e.target.closest('.res-cite-menu');
+        if (!menu) return;
+        e.preventDefault();
+        const items = [...menu.querySelectorAll('.res-cite-item')];
+        const idx2  = items.indexOf(document.activeElement);
+        const next  = e.key === 'ArrowDown' ? (idx2 + 1) % items.length : (idx2 - 1 + items.length) % items.length;
+        items[next]?.focus();
+      }
+    }, { signal });
+
+    // scroll-spy for subnav
+    const spyObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const id = entry.target.id;
+          $$('.res-subnav-link').forEach(a => a.classList.toggle('res-subnav-link--active', a.dataset.section === id));
+        }
+      });
+    }, { rootMargin: '-20% 0px -70% 0px', threshold: 0 });
+    sections.forEach(id => { const el = document.getElementById(id); if (el) spyObserver.observe(el); });
+
+    // register cleanup — called by onRouteChange before the next route
+    app._resCleanup = () => {
+      document.removeEventListener('keydown', keyHandler);
+      spyObserver.disconnect();
+      ac.abort();
+      app._resCleanup = null;
+    };
   }
 
   /* =========================================================
@@ -2124,8 +2411,8 @@ li { margin-bottom: .15em; }
     const updated = state.data.cv?.lastUpdated || '';
 
     const noteHtml = state.lang === 'it'
-      ? `Il contenuto principale è già nelle sezioni <a class="inline-link" href="/research">Ricerca</a> e <a class="inline-link" href="/experience">Formazione &amp; Esperienza</a>.`
-      : `Most of the content is already in <a class="inline-link" href="/research">Research</a> and <a class="inline-link" href="/experience">Education &amp; Experience</a>.`;
+      ? `Il contenuto principale è già nelle sezioni <a class="inline-link" href="/research">Ricerca</a> e <a class="inline-link" href="/about#path">Formazione &amp; Esperienza</a>.`
+      : `Most of the content is already in <a class="inline-link" href="/research">Research</a> and <a class="inline-link" href="/about#path">Education &amp; Experience</a>.`;
 
     // SVG icons inline (no external dependency)
     const iconExternal = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;

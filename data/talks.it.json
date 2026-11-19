@@ -7,22 +7,26 @@
     "city": "Londra",
     "country": "Regno Unito",
     "date": "5–6 febbraio 2026",
+    "sortDate": "2026-02-05",
     "talkTitle": "Lossless Compression of Source Code using Large Language Models",
-    "subtitle": "Revisiting Shannon’s Symbol Ranking in the LLM Setting",
+    "subtitle": "Revisiting Shannon's Symbol Ranking in the LLM Setting",
     "link": "https://sites.google.com/view/sequencesworkshop/home?authuser=0",
-    "poster": null
+    "poster": null,
+    "topics": ["Lossless compression", "Text compression", "Large Language Models (LLMs)"]
   },
   {
     "event": "A3Lab Inaugural Workshop: Algorithms, AI & Society",
     "type": "Workshop",
     "role": "Speaker",
-    "institution": "Scuola Superiore Sant’Anna",
+    "institution": "Scuola Superiore Sant'Anna",
     "city": "Pisa",
     "country": "Italia",
     "date": "21 gennaio 2026",
+    "sortDate": "2026-01-21",
     "talkTitle": "Lossless Compression with LLMs",
     "subtitle": null,
     "link": "https://www.santannapisa.it/it/evento/a3lab-inaugural-workshop-algorithms-ai-society",
-    "poster": "assets/pdf/A3Lab_poster.pdf"
+    "poster": "assets/pdf/A3Lab_poster.pdf",
+    "topics": ["Lossless compression", "Large Language Models (LLMs)"]
   }
 ]
