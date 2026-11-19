@@ -3287,11 +3287,18 @@ html[data-theme="dark"] .res-tag:hover{
   border-color: var(--text);
 }
 
+/* search bar */
+.res-search-bar{
+  margin-bottom: 1.4rem;
+}
+
 /* search */
 .res-search-wrap{
   position: relative;
-  flex: 0 1 240px;
-  min-width: 160px;
+  flex: 0 1 320px;
+  min-width: 200px;
+  width: 100%;
+  max-width: 400px;
 }
 .res-search-icon{
   position: absolute;
@@ -3492,25 +3499,14 @@ html[data-theme="dark"] .res-topic-chip{
 html[data-theme="dark"] .res-btn:hover{
   background: rgba(255,255,255,.06);
 }
-.res-btn--doi{
-  border-color: var(--brand);
-  color: var(--brand);
-}
-.res-btn--doi:hover{
-  background: rgba(184,80,32,.08);
-}
-html[data-theme="dark"] .res-btn--doi:hover{
-  background: rgba(201,115,58,.12);
-}
-.res-btn--cite{
+.res-btn--doi{ }
+.res-btn--abstract{ }
+.res-btn--cite{ }
+.res-btn--cite[aria-expanded="true"]{
   background: var(--text);
   color: var(--bg);
   border-color: var(--text);
 }
-.res-btn--cite:hover{
-  opacity: .88;
-}
-.res-btn--abstract{ }
 .res-cite-caret{
   width: 9px;
   height: 6px;

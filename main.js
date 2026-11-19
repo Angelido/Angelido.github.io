@@ -1906,16 +1906,7 @@ li { margin-bottom: .15em; }
       ${pageHeaderHTML(pageTitle, pageIntro)}
       <section class="section research-page">
 
-        <div class="res-filter-bar">
-          <div class="res-tags-row" role="group" aria-label="${esc(isIt ? 'Filtra per topic' : 'Filter by topic')}">
-            <button class="res-tag res-tag--active" data-topic="" aria-pressed="true" type="button">
-              ${esc(filterAll)} <span class="res-tag-count">${totalCount}</span>
-            </button>
-            ${topicsWithCount.map(x => `
-              <button class="res-tag" data-topic="${escAttr(x.topic)}" aria-pressed="false" type="button">
-                ${esc(x.topic)} <span class="res-tag-count">${x.count}</span>
-              </button>`).join('')}
-          </div>
+        <div class="res-search-bar" role="search">
           <div class="res-search-wrap">
             <svg class="res-search-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5" stroke="currentColor" stroke-width="1.5"/><line x1="12" y1="12" x2="16" y2="16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
             <input type="search" id="resQ" class="res-search-input" placeholder="${escAttr(searchPH)}" aria-label="${esc(isIt ? 'Cerca nella ricerca' : 'Search research')}" autocomplete="off" spellcheck="false">
@@ -1924,12 +1915,6 @@ li { margin-bottom: .15em; }
             </button>
           </div>
         </div>
-
-        <nav class="res-subnav" aria-label="${esc(isIt ? 'Sezioni ricerca' : 'Research sections')}">
-          <a href="#res-pubs"     class="res-subnav-link" data-section="res-pubs">${esc(pubsLabel)} <span class="res-subnav-count">(${pubs.length})</span></a>
-          <a href="#res-talks"    class="res-subnav-link" data-section="res-talks">${esc(talksLabel)} <span class="res-subnav-count">(${tsItems.length})</span></a>
-          <a href="#res-software" class="res-subnav-link" data-section="res-software">${esc(softLabel)} <span class="res-subnav-count">(${projects.length})</span></a>
-        </nav>
 
         <section id="res-pubs" class="res-section">
           <h2>${esc(pubsLabel)}</h2>
@@ -1969,75 +1954,37 @@ li { margin-bottom: .15em; }
 
     // ---- event wiring ----
 
-    let activeTopic = '';
     let searchQuery = '';
 
-    const sections = ['res-pubs', 'res-talks', 'res-software'];
-
-    const applyFilter = () => {
+    const applySearch = () => {
       const isSearch = searchQuery.length >= 2;
       $$('#res-pubs, #res-talks, #res-software').forEach(s => { s.hidden = isSearch; });
       const sv = $('#resSearchView');
       sv.hidden = !isSearch;
 
-      if (isSearch) {
-        let results = searchFn(searchQuery);
-        if (activeTopic) results = results.filter(d => (d.topics||[]).includes(activeTopic));
-        const noRes = $('#resSearchNoRes');
-        const list  = $('#resSearchList');
-        if (!results.length) { list.innerHTML = ''; noRes.hidden = false; return; }
-        noRes.hidden = true;
-        list.innerHTML = results.map(d => {
-          const kind = d._kind;
-          const typeLbl = kind === 'pub' ? typeLabels.pub : kind === 'talk' ? typeLabels.talk : kind === 'school' ? typeLabels.school : typeLabels.project;
-          const name  = d.title || d.event || d.name || '';
-          const sub   = kind === 'pub'
-            ? formatAuthors(d.authors)
-            : (kind === 'talk' ? esc([d.role, d.institution, d.date].filter(Boolean).join(' · '))
-              : kind === 'school' ? esc([d.role, d.location, d.dates].filter(Boolean).join(' · '))
-              : esc(d.description || ''));
-          return `<li class="res-sr-item">
-            <span class="res-sr-type">${esc(typeLbl)}</span>
-            <div class="res-sr-name">${esc(name)}</div>
-            ${sub ? `<div class="pub-meta">${sub}</div>` : ''}
-          </li>`;
-        }).join('');
-        return;
-      }
+      if (!isSearch) return;
 
-      // filter mode
-      $$('.res-pub').forEach(el => {
-        const t = JSON.parse(el.dataset.topics || '[]');
-        el.hidden = !(!activeTopic || t.includes(activeTopic));
-      });
-      $$('.res-year-group').forEach(grp => {
-        grp.hidden = ![...grp.querySelectorAll('.res-pub')].some(e => !e.hidden);
-      });
-      $$('.res-ts-item').forEach(el => {
-        const t = JSON.parse(el.dataset.topics || '[]');
-        el.hidden = !(!activeTopic || t.includes(activeTopic));
-      });
-      $$('.res-proj-card, .res-other-proj').forEach(el => {
-        const t = JSON.parse(el.dataset.topics || '[]');
-        el.hidden = !(!activeTopic || t.includes(activeTopic));
-      });
-
-      const pubVis  = [...$$('.res-pub')].some(e => !e.hidden);
-      const tsVis   = [...$$('.res-ts-item')].some(e => !e.hidden);
-      const softVis = [...$$('.res-proj-card, .res-other-proj')].some(e => !e.hidden);
-      $('#resPubNoRes').hidden  = pubVis;
-      $('#resTsNoRes').hidden   = tsVis;
-      $('#resSoftNoRes').hidden = softVis;
+      const results = searchFn(searchQuery);
+      const noRes   = $('#resSearchNoRes');
+      const list    = $('#resSearchList');
+      if (!results.length) { list.innerHTML = ''; noRes.hidden = false; return; }
+      noRes.hidden = true;
+      list.innerHTML = results.map(d => {
+        const kind    = d._kind;
+        const typeLbl = kind === 'pub' ? typeLabels.pub : kind === 'talk' ? typeLabels.talk : kind === 'school' ? typeLabels.school : typeLabels.project;
+        const name    = d.title || d.event || d.name || '';
+        const sub     = kind === 'pub'
+          ? formatAuthors(d.authors)
+          : (kind === 'talk' ? esc([d.role, d.institution, d.date].filter(Boolean).join(' · '))
+            : kind === 'school' ? esc([d.role, d.location, d.dates].filter(Boolean).join(' · '))
+            : esc(d.description || ''));
+        return `<li class="res-sr-item">
+          <span class="res-sr-type">${esc(typeLbl)}</span>
+          <div class="res-sr-name">${esc(name)}</div>
+          ${sub ? `<div class="pub-meta">${sub}</div>` : ''}
+        </li>`;
+      }).join('');
     };
-
-    // topic tags
-    $$('.res-tag').forEach(btn => {
-      btn.addEventListener('click', () => {
-        activeTopic = btn.dataset.topic || '';
-        $$('.res-tag').forEach(b => { b.classList.toggle('res-tag--active', b === btn); b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
-        applyFilter();
-      });
-    });
 
     // search input (debounced)
     const searchInput = $('#resQ');
@@ -2045,12 +1992,12 @@ li { margin-bottom: .15em; }
     searchInput.addEventListener('input', debounce(() => {
       searchQuery = searchInput.value.trim();
       clearBtn.hidden = !searchQuery;
-      applyFilter();
+      applySearch();
     }, 150));
     clearBtn.addEventListener('click', () => {
       searchInput.value = ''; searchQuery = ''; clearBtn.hidden = true;
       searchInput.focus();
-      applyFilter();
+      applySearch();
     });
     // "/" shortcut
     const keyHandler = (e) => {
@@ -2161,21 +2108,9 @@ li { margin-bottom: .15em; }
       }
     }, { signal });
 
-    // scroll-spy for subnav
-    const spyObserver = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          const id = entry.target.id;
-          $$('.res-subnav-link').forEach(a => a.classList.toggle('res-subnav-link--active', a.dataset.section === id));
-        }
-      });
-    }, { rootMargin: '-20% 0px -70% 0px', threshold: 0 });
-    sections.forEach(id => { const el = document.getElementById(id); if (el) spyObserver.observe(el); });
-
     // register cleanup — called by onRouteChange before the next route
     app._resCleanup = () => {
       document.removeEventListener('keydown', keyHandler);
-      spyObserver.disconnect();
       ac.abort();
       app._resCleanup = null;
     };
