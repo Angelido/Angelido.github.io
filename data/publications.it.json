@@ -15,15 +15,18 @@
     "bibtex": "@misc{nardone2026diffusetocompress,\n  title        = {Diffuse to Compress: Leveraging Diffusion {LM}s for Lossless Compression},\n  author       = {Angelo Nardone and Paolo Ferragina},\n  year         = {2026},\n  eprint       = {2608.11249},\n  archivePrefix = {arXiv},\n  primaryClass = {cs.IT},\n  url          = {https://arxiv.org/abs/2608.11249}\n}"
   },
   {
-    "title": "LLM-based Source Code Compression via Thresholded Symbol Ranking",
+    "title": "LLM-Based Source Code Compression via Thresholded Symbol Ranking",
     "authors": "Angelo Nardone, Paolo Ferragina",
     "venue": "24th International Conference of the Italian Association for Artificial Intelligence",
     "venueShort": "AIxIA 2026",
     "venueLink": "https://aixia2026.unipg.it/index.html",
     "type": "Conference Paper",
-    "status": "In pubblicazione",
-    "badge": "Conference Paper · In pubblicazione",
-    "publisher": "Springer LNAI",
+    "status": "Pubblicato",
+    "badge": "Conference Paper · Pubblicato",
+    "publisher": "Springer LNCS",
+    "proceedings": "AIxIA 2026 – Advances in Artificial Intelligence, LNCS vol. 17131",
+    "pages": "466–480",
+    "doi": "10.1007/978-3-032-40774-0_34",
     "city": "Perugia",
     "country": "Italia",
     "date": "6–9 ottobre 2026",
@@ -31,10 +34,11 @@
     "abstract": "We introduce LLM-based compressors with novel symbol-ranking variants bounding predictions to the top-T ranks. Our approach outperforms prior LLM-based compressors in compression ratio (up to 37%) and throughput (40% faster) across 30 LLMs, including code-specialized and quantized models.",
     "topics": ["Lossless Compression", "Source Code Compression", "Large Language Models", "Symbol Ranking", "Algorithms"],
     "links": [
+      { "label": "DOI", "url": "https://doi.org/10.1007/978-3-032-40774-0_34" },
       { "label": "arXiv", "url": "https://arxiv.org/abs/2607.24192" },
       { "label": "Paper", "url": "assets/pdf/aixia2026-paper-v1.pdf" }
     ],
-    "bibtex": "@misc{nardone2026llmbasedsourcecodecompression,\n  title        = {LLM-based Source Code Compression via Thresholded Symbol Ranking},\n  author       = {Angelo Nardone and Paolo Ferragina},\n  year         = {2026},\n  eprint       = {2607.24192},\n  archivePrefix = {arXiv},\n  primaryClass = {cs.IT},\n  url          = {https://arxiv.org/abs/2607.24192}\n}"
+    "bibtex": "@inproceedings{nardone2026llm,\n  title={LLM-Based Source Code Compression via Thresholded Symbol Ranking},\n  author={Nardone, Angelo and Ferragina, Paolo},\n  booktitle={International Conference of the Italian Association for Artificial Intelligence},\n  pages={466--480},\n  year={2026},\n  organization={Springer},\n  doi={10.1007/978-3-032-40774-0_34}\n}"
   },
   {
     "title": "MIEO: encoding clinical data to enhance cardiovascular event prediction",

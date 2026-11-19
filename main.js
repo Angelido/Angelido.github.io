@@ -1788,7 +1788,7 @@ li { margin-bottom: .15em; }
       return authors.slice(0, -1).join(', ') + ', and ' + authors[authors.length - 1];
     };
 
-    const peerReviewedStatuses = new Set(['to appear', 'published', 'in pubblicazione']);
+    const peerReviewedStatuses = new Set(['to appear', 'published', 'in pubblicazione', 'pubblicato']);
     const reviewBadge = (status) => {
       if (!status) return '';
       return peerReviewedStatuses.has(status.toLowerCase())
