@@ -4,7 +4,7 @@
     "description": "Un'implementazione in C++17 dell'algoritmo Bentley–McIlroy per la compressione lossless basata su sottostringhe ripetute lunghe.",
     "repo": "https://github.com/Angelido/bentley_mcilroy",
     "topics": ["Lossless compression", "Algorithms on strings"],
-    "keywords": ["Implementazione C++", "Sottostringhe ripetute"],
+    "keywords": ["C++ implementation", "Repeated substrings"],
     "languages": ["C++", "CMake"]
   },
   {
@@ -12,7 +12,7 @@
     "description": "Implementazioni parallele e distribuite di algoritmi noti, tra cui MergeSort, Softmax e compressione dei dati tramite Miniz.",
     "repo": "https://github.com/Angelido/SPM",
     "topics": ["Lossless compression"],
-    "keywords": ["Calcolo parallelo", "Algoritmi distribuiti", "MergeSort", "Miniz"],
+    "keywords": ["Parallel computing", "Distributed algorithms", "MergeSort", "Miniz"],
     "languages": ["C", "C++", "CMake", "MPI", "FastFlow"]
   },
   {
@@ -28,7 +28,7 @@
     "description": "Addestramento di agenti evolutivi in ambienti NetHack tramite OpenAI Gym, utilizzando algoritmi genetici per apprendere strategie in un gridworld 15×15.",
     "repo": "https://github.com/yumetsuro/minihack-evolution",
     "topics": [],
-    "keywords": ["Algoritmi evolutivi", "Reinforcement learning"],
+    "keywords": ["Evolutionary algorithms", "Reinforcement learning"],
     "languages": ["Python", "OpenAI Gym"]
   },
   {

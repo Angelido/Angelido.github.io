@@ -6,12 +6,25 @@
     "status": "Preprint",
     "badge": "arXiv Preprint",
     "year": 2026,
-    "abstract": "We introduce Diffusion Language Models (DLMs) as the first alternative inference paradigm to autoregressive LLMs for lossless neural text compression. By addressing the algorithmic challenges of applying DLMs in the lossless setting — where the number and positions of encoded symbols per forward pass are decided dynamically — our framework advances the state of the art in lossless text compression, overcoming in particular the throughput bottleneck of autoregressive neural compressors. Experiments on enwik8 validate the approach.",
-    "topics": ["Lossless compression", "Text compression", "Large Language Models (LLMs)"],
-    "keywords": ["Diffusion LMs", "Neural compression"],
+    "abstract": "We study the problem of lossless text compression, motivated by the rapid growth in the collection and storage of digital textual data - including plain text, source code, and structured formats such as XML - and by recent advances in neural language model-based compression. In particular, recent LLM-based approaches, whether built on symbol-ranking pipelines or paired with a statistical compressor, have demonstrated compression ratios significantly superior to general-purpose compressors such as zstd, gzip, or bzip on text and code. However, these neural approaches suffer from severe throughput limitations, making them not yet practically usable. For the first time in the context of lossless neural text compression, we introduce Diffusion Language Models (DLMs) as an alternative inference paradigm to autoregressive LLM-based approaches. We argue that replacing autoregressive LLMs with DLMs within the same compression framework could overcome the throughput bottleneck caused by their one-symbol-per-step limitation. However, achieving these improvements requires addressing algorithmic challenges introduced by applying DLMs to lossless compression, where the architecture allows the number and positions of symbols encoded at each forward pass to be decided independently. We design efficient and effective strategies to solve these challenges and evaluate them experimentally against LLM-based and general-purpose compressors on enwik8, a well-established textual benchmark. Our results show that the newly proposed DLM-based framework advances the state of the art in lossless text compression. Moreover, as DLMs are still a relatively young paradigm, recent advances toward increasingly capable and efficient models suggest substantial room for further improvements.",
+    "topics": [
+      "Lossless compression",
+      "Text compression",
+      "Large Language Models (LLMs)"
+    ],
+    "keywords": [
+      "Diffusion LMs",
+      "Neural compression"
+    ],
     "links": [
-      { "label": "arXiv", "url": "https://arxiv.org/abs/2608.11249" },
-      { "label": "Paper", "url": "assets/pdf/diffuse_to_compress2026-arXiv.pdf" }
+      {
+        "label": "arXiv",
+        "url": "https://arxiv.org/abs/2608.11249"
+      },
+      {
+        "label": "Paper",
+        "url": "assets/pdf/diffuse_to_compress2026-arXiv.pdf"
+      }
     ],
     "bibtex": "@misc{nardone2026diffusetocompress,\n  title        = {Diffuse to Compress: Leveraging Diffusion {LM}s for Lossless Compression},\n  author       = {Angelo Nardone and Paolo Ferragina},\n  year         = {2026},\n  eprint       = {2608.11249},\n  archivePrefix = {arXiv},\n  primaryClass = {cs.IT},\n  url          = {https://arxiv.org/abs/2608.11249}\n}"
   },
@@ -32,13 +45,29 @@
     "country": "Italia",
     "date": "6–9 ottobre 2026",
     "year": 2026,
-    "abstract": "We introduce LLM-based compressors with novel symbol-ranking variants bounding predictions to the top-T ranks. Our approach outperforms prior LLM-based compressors in compression ratio (up to 37%) and throughput (40% faster) across 30 LLMs, including code-specialized and quantized models.",
-    "topics": ["Lossless compression", "Text compression", "Large Language Models (LLMs)"],
-    "keywords": ["Source code compression", "Symbol ranking"],
+    "abstract": "We study the problem of lossless compression of source code, motivated by the storage demands of large-scale software archives, such as Software Heritage (https://www.softwareheritage.org/). General-purpose compressors (e.g., zstd, bzip2) offer a good trade-off between compression ratio and speed, but fail to exploit all special regularities inherent in source code. Recent approaches leverage Large Language Models (LLMs) within Shannon’s symbol-ranking framework, relying on a scheme in which the predicted rank can grow arbitrarily. While effective at reducing space, this setting incurs significant throughput degradation, and leaves open the question whether it is necessary to explicitly encode all ranks. In this work, we introduce LLM-based compressors deploying two novel symbol-ranking variants that bound predictions to the top-T ranks (T=1 or 63), with out-of-threshold symbols stored as exceptions and compressed jointly with the rank stream via general-purpose compressors. We conduct the first large-scale evaluation of LLM-based source code compression across 30 model variants spanning 19 base LLMs, including general-domain, code-specialized, and quantized models. Our T-bounded approach outperforms prior LLM-based compressors both in compression ratio (up to 37% relative improvement) and compression throughput (40% faster). Compared to general-purpose compressors (e.g., zstd, bzip2), we obtain up to 82% relative compression gain but at a lower speed, thus offering a new trade-off point in the compression-speed spectrum. We also show that these gains are stronger on source code than on natural language, suggesting an interesting indication, namely that source code exposes regularities captured by LLMs but missed by general-purpose exact-match-based compressors. We conclude by commenting on open problems that offer theoretical and practical avenues of research.",
+    "topics": [
+      "Lossless compression",
+      "Text compression",
+      "Large Language Models (LLMs)"
+    ],
+    "keywords": [
+      "Source code compression",
+      "Symbol ranking"
+    ],
     "links": [
-      { "label": "DOI", "url": "https://doi.org/10.1007/978-3-032-40774-0_34" },
-      { "label": "arXiv", "url": "https://arxiv.org/abs/2607.24192" },
-      { "label": "Paper", "url": "assets/pdf/aixia2026-paper-v1.pdf" }
+      {
+        "label": "DOI",
+        "url": "https://doi.org/10.1007/978-3-032-40774-0_34"
+      },
+      {
+        "label": "arXiv",
+        "url": "https://arxiv.org/abs/2607.24192"
+      },
+      {
+        "label": "Paper",
+        "url": "assets/pdf/aixia2026-paper-v1.pdf"
+      }
     ],
     "bibtex": "@inproceedings{nardone2026llm,\n  title={LLM-Based Source Code Compression via Thresholded Symbol Ranking},\n  author={Nardone, Angelo and Ferragina, Paolo},\n  booktitle={International Conference of the Italian Association for Artificial Intelligence},\n  pages={466--480},\n  year={2026},\n  organization={Springer},\n  doi={10.1007/978-3-032-40774-0_34}\n}"
   },
@@ -55,14 +84,32 @@
     "country": "Italia",
     "date": "10–12 settembre 2025",
     "year": 2025,
-    "abstract": "A self-supervised autoencoder approach for embedding heterogeneous clinical data into a latent space, enabling improved cardiovascular event prediction — particularly in low-label settings — compared to models trained on raw clinical data.",
-    "topics": ["AI for medicine"],
-    "keywords": ["Representation learning", "Health informatics", "Cardiovascular event prediction"],
+    "abstract": "As clinical data are becoming increasingly available, machine learning methods have been employed to extract knowledge from them and predict clinical events. While promising, approaches suffer from at least two main issues: low availability of labelled data and data heterogeneity leading to missing values. This work proposes the use of self-supervised auto-encoders to efficiently address these challenges. We apply our methodology to a clinical dataset from patients with ischaemic heart disease. Patient data is embedded in a latent space, built using unlabelled data, which is then used to train a neural network classifier to predict cardiovascular death. Results show improved balanced accuracy compared to applying the classifier directly to the raw data, demonstrating that this solution is promising, especially in conditions where availability of unlabelled data could increase.",
+    "topics": [
+      "AI for medicine"
+    ],
+    "keywords": [
+      "Representation learning",
+      "Health informatics",
+      "Cardiovascular event prediction"
+    ],
     "links": [
-      { "label": "arXiv",       "url": "https://arxiv.org/abs/2510.11257" },
-      { "label": "Short Paper", "url": "assets/pdf/cibb2025-short-paper.pdf" },
-      { "label": "Poster",      "url": "assets/pdf/cibb2025-poster.pdf" },
-      { "label": "Code",        "url": "https://github.com/davide-marchi/clinical-data-encoding" }
+      {
+        "label": "arXiv",
+        "url": "https://arxiv.org/abs/2510.11257"
+      },
+      {
+        "label": "Short Paper",
+        "url": "assets/pdf/cibb2025-short-paper.pdf"
+      },
+      {
+        "label": "Poster",
+        "url": "assets/pdf/cibb2025-poster.pdf"
+      },
+      {
+        "label": "Code",
+        "url": "https://github.com/davide-marchi/clinical-data-encoding"
+      }
     ],
     "bibtex": "@article{borghini2025mieo,\n  title   = {MIEO: encoding clinical data to enhance cardiovascular event prediction},\n  author  = {Borghini, Davide and Marchi, Davide and Nardone, Angelo and Scerra, Giordano\n             and Galfrè, Silvia Giulia and Pingitore, Alessandro and Prencipe, Giuseppe\n             and Priami, Corrado and Sîrbu, Alina},\n  journal = {arXiv preprint arXiv:2510.11257},\n  year    = {2025}\n}"
   }

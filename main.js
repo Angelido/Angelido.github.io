@@ -1694,8 +1694,17 @@ li { margin-bottom: .15em; }
     const pageTitle    = r.title        || (isIt ? 'Ricerca' : 'Research');
     const pageIntro    = r.intro        || '';
     const pubsLabel    = sec.publications    || (isIt ? 'Pubblicazioni' : 'Publications');
-    const talksLabel   = sec.talksAndSchools || (isIt ? 'Talk e scuole' : 'Talks and schools');
-    const softLabel    = sec.software        || 'Software';
+    const talksLabel   = sec.talks    || (isIt ? 'Talk' : 'Talks');
+    const schoolsLabel = sec.schools  || (isIt ? 'Scuole e workshop' : 'Schools & workshops');
+    const softLabel    = sec.software || 'Software';
+    const slidesLbl       = r.slides        || 'Slides';
+    const eventDetailLbl  = r.eventLabel    || (isIt ? 'Evento' : 'Event');
+    const instLbl         = r.institution   || (isIt ? 'Istituzione' : 'Institution');
+    const locationLbl2    = r.locationLabel || (isIt ? 'Luogo' : 'Location');
+    const dateLbl2        = r.dateLabel     || (isIt ? 'Data' : 'Date');
+    const roleLbl2        = r.roleLabel     || (isIt ? 'Ruolo' : 'Role');
+    const showAllLbl = (n) => isIt ? `Mostra tutti (${n})` : `Show all ${n}`;
+    const showFewLbl  = isIt ? 'Mostra meno' : 'Show fewer';
     const filterAll    = r.filterAll     || (isIt ? 'Tutti' : 'All');
     const searchPH     = r.searchPlaceholder || (isIt ? 'Cerca…' : 'Search…');
     const noResults    = r.noResults     || (isIt ? 'Nessun risultato.' : 'No results.');
@@ -1771,11 +1780,11 @@ li { margin-bottom: .15em; }
       return '';
     };
 
-    // merge talks+schools, sort desc by sortDate
-    const tsItems = [
-      ...talks.map(t => ({ ...t, _kind: 'talk' })),
-      ...schools.map(s => ({ ...s, _kind: 'school' })),
-    ].sort((a, b) => (b.sortDate || '').localeCompare(a.sortDate || ''));
+    // separate talks and schools, sort desc by sortDate (C14)
+    const talkItems = talks.map(t => ({ ...t, _kind: 'talk' }))
+      .sort((a, b) => (b.sortDate || '').localeCompare(a.sortDate || ''));
+    const schoolItems = schools.map(s => ({ ...s, _kind: 'school' }))
+      .sort((a, b) => (b.sortDate || '').localeCompare(a.sortDate || ''));
 
     // topic counts
     const countTopic = (key) =>
@@ -1787,7 +1796,8 @@ li { margin-bottom: .15em; }
     // BM25 index (all items)
     const allIndexItems = [
       ...pubs.map(p => ({ ...p, _kind: 'pub' })),
-      ...tsItems,
+      ...talkItems,
+      ...schoolItems,
       ...projects.map(p => ({ ...p, _kind: 'project' })),
     ];
     const searchFn = buildResearchIndex(allIndexItems);
@@ -1818,7 +1828,10 @@ li { margin-bottom: .15em; }
       const authStr = authorsAPA.length <= 2
         ? authorsAPA.join(', & ')
         : authorsAPA.slice(0, -1).join(', ') + ', & ' + authorsAPA[authorsAPA.length - 1];
-      const venue = p.proceedings || p.venueShort || p.venue || '';
+      const arxivLA  = (p.links||[]).find(l => l.url?.includes('arxiv.org/abs/'));
+      const arxivIdA = arxivLA ? arxivLA.url.split('/abs/')[1] : null;
+      const venue = p.proceedings || p.venueShort || p.venue
+        || (arxivIdA ? `arXiv preprint arXiv:${arxivIdA}` : '');
       const pages = p.pages ? `, pp. ${p.pages}` : '';
       const pub   = p.publisher || '';
       const doi   = p.doi ? ` https://doi.org/${p.doi}` : '';
@@ -1828,7 +1841,10 @@ li { margin-bottom: .15em; }
 
     const buildPlain = (p) => {
       const doi = p.doi ? ` DOI: ${p.doi}` : '';
-      const venue = p.proceedings || p.venueShort || p.venue || '';
+      const arxivLP  = (p.links||[]).find(l => l.url?.includes('arxiv.org/abs/'));
+      const arxivIdP = arxivLP ? arxivLP.url.split('/abs/')[1] : null;
+      const venue = p.proceedings || p.venueShort || p.venue
+        || (arxivIdP ? `arXiv preprint arXiv:${arxivIdP}` : '');
       const pages = p.pages ? `, pp. ${p.pages}` : '';
       const venuePart = venue + pages;
       return (`${p.authors||''} (${p.year||''}). ${p.title||''}.` + (venuePart ? ` ${venuePart}.` : '') + doi).trimEnd();
@@ -1850,16 +1866,20 @@ li { margin-bottom: .15em; }
 
     // pub HTML (C5: button kinds; C7: deduplicated meta)
     const pubHtml = (p, globalIdx) => {
-      // meta row: year · venueShort · publisher+pages (deduplicated — no double venue)
+      // meta row: year · venue · arXiv ID or publisher+pages (C7: deduplicated; pending: arXiv for preprints)
       const venueDisplay = p.venueShort || '';
-      const pubPart = [p.publisher, p.pages ? `pp. ${p.pages}` : null].filter(Boolean).join(', ');
-      const metaParts = [p.year, venueDisplay, pubPart || null].filter(Boolean).join(' · ');
+      const arxivLM  = (p.links||[]).find(l => l.url?.includes('arxiv.org/abs/'));
+      const arxivIdM = arxivLM ? arxivLM.url.split('/abs/')[1] : null;
+      const pubPart  = [p.publisher, p.pages ? `pp. ${p.pages}` : null].filter(Boolean).join(', ');
+      const metaVenue = venueDisplay || (['preprint'].includes((p.status||'').toLowerCase()) ? 'Preprint' : '');
+      const metaExtra = (!venueDisplay && arxivIdM) ? `arXiv:${arxivIdM}` : (pubPart || null);
+      const metaParts = [p.year, metaVenue, metaExtra].filter(Boolean).join(' · ');
       const topicChips = (p.topics||[]).map(t => `<span class="res-topic-chip">${esc(t)}</span>`).join('');
       const kwChips    = (p.keywords||[]).map(k => `<span class="res-kw-chip">${esc(k)}</span>`).join('');
       const links      = (p.links||[]).filter(l => l.url);
       const linkBtns   = links.map(l => `<a class="res-btn${btnKind(l.label)}" href="${escAttr(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('');
       const citeMenu   = `<div class="res-cite-wrap" data-idx="${globalIdx}">
-        <button class="res-btn res-btn--cite" aria-expanded="false" aria-haspopup="menu" type="button">
+        <button class="res-btn res-btn--action res-btn--cite" aria-expanded="false" aria-haspopup="menu" type="button">
           ${esc(citeBtnLbl)}<svg class="res-cite-caret" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <div class="res-cite-menu" role="menu" hidden>
@@ -1870,7 +1890,7 @@ li { margin-bottom: .15em; }
         </div>
       </div>`;
       const absBtn = p.abstract
-        ? `<button class="res-btn res-btn--abstract" aria-expanded="false" type="button">${esc(abstractLbl)}</button>` : '';
+        ? `<button class="res-btn res-btn--action res-btn--abstract" aria-expanded="false" type="button">${esc(abstractLbl)}</button>` : '';
 
       return `<li class="res-pub" data-pub-idx="${globalIdx}" data-topics='${JSON.stringify(p.topics||[])}'>
         ${metaParts ? `<div class="pub-meta res-pub-meta-line">${esc(metaParts)}</div>` : ''}
@@ -1902,63 +1922,97 @@ li { margin-bottom: .15em; }
       return item.date || item.dates || sd;
     };
 
-    // talks+schools item HTML (C3: 3-col grid; C5: event buttons)
-    const tsHtml = (item, idx) => {
-      const isTalk  = item._kind === 'talk';
-      const name    = item.event || item.name || '';
-      const badge   = isTalk ? 'Talk' : (isIt ? 'Scuola' : 'School');
-      const loc     = isTalk ? [item.city, item.country].filter(Boolean).join(', ') : (item.location || '');
+    // talk item HTML (C14: talkTitle prominent; row-click handled by delegation below)
+    const talkHtml = (item, idx) => {
+      const tTitle  = item.talkTitle || item.event || '';
+      const badge   = esc(item.type || 'Talk');
+      const metaLine = [item.event, [item.city, item.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
       const dateStr = shortDate(item);
       const tArr    = item.topics || [];
+      const tChips  = tArr.map(t => `<span class="res-topic-chip">${esc(t)}</span>`).join('');
 
-      let expandedHtml = '';
-      if (isTalk) {
-        expandedHtml = `
-          ${item.talkTitle  ? `<p class="res-ts-talktitle">${esc(item.talkTitle)}</p>` : ''}
-          ${item.subtitle   ? `<p class="pub-meta"><em>${esc(item.subtitle)}</em></p>` : ''}
-          ${item.institution ? `<p class="pub-meta">${esc(item.institution)}</p>` : ''}
-          ${(item.link||item.poster) ? `<div class="res-ts-actions">
-            ${item.link   ? `<a class="res-btn res-btn--event" href="${escAttr(item.link)}"   target="_blank" rel="noopener">${esc(eventLbl)}</a>` : ''}
-            ${item.poster ? `<a class="res-btn res-btn--event" href="${escAttr(item.poster)}" target="_blank" rel="noopener">${esc(posterLbl)}</a>` : ''}
-          </div>` : ''}`;
-      } else {
-        expandedHtml = `
-          ${item.subtitle   ? `<p class="pub-meta"><em>${esc(item.subtitle)}</em></p>` : ''}
-          ${item.description ? `<p class="pub-meta">${esc(item.description)}</p>` : ''}
-          ${peopleRow(slabels.directors, item.directors)}
-          ${peopleRow(slabels.speakers,  item.speakers)}
-          ${peopleRow(slabels.guests,    item.guests)}
-          ${item.url ? `<div class="res-ts-actions"><a class="res-btn res-btn--event" href="${escAttr(item.url)}" target="_blank" rel="noopener">${esc(schoolPgLbl)}</a></div>` : ''}`;
-      }
+      const expandedHtml = `
+        ${item.subtitle    ? `<p class="pub-meta"><em>${esc(item.subtitle)}</em></p>` : ''}
+        ${item.description ? `<p class="pub-meta">${esc(item.description)}</p>` : ''}
+        <div class="pub-meta"><strong>${esc(eventDetailLbl)}:</strong> ${esc(item.event || '')}</div>
+        ${item.institution ? `<div class="pub-meta"><strong>${esc(instLbl)}:</strong> ${esc(item.institution)}</div>` : ''}
+        ${(item.city||item.country) ? `<div class="pub-meta"><strong>${esc(locationLbl2)}:</strong> ${esc([item.city,item.country].filter(Boolean).join(', '))}</div>` : ''}
+        ${item.date ? `<div class="pub-meta"><strong>${esc(dateLbl2)}:</strong> ${esc(item.date)}</div>` : ''}
+        ${item.role ? `<div class="pub-meta"><strong>${esc(roleLbl2)}:</strong> ${esc(item.role)}</div>` : ''}
+        ${Array.isArray(item.organizers) && item.organizers.length ? `<div class="pub-meta"><strong>${isIt ? 'Organizzatori' : 'Organizers'}:</strong> ${item.organizers.map(o => esc(o)).join(' · ')}</div>` : ''}
+        ${tChips ? `<div class="res-proj-tags">${tChips}</div>` : ''}
+        ${(item.link||item.poster||item.slides) ? `<div class="res-ts-actions">
+          ${item.link   ? `<a class="res-btn res-btn--event" href="${escAttr(item.link)}"   target="_blank" rel="noopener">${esc(eventLbl)}</a>` : ''}
+          ${item.poster ? `<a class="res-btn res-btn--event" href="${escAttr(item.poster)}" target="_blank" rel="noopener">${esc(posterLbl)}</a>` : ''}
+          ${item.slides ? `<a class="res-btn res-btn--doc"   href="${escAttr(item.slides)}" target="_blank" rel="noopener">${esc(slidesLbl)}</a>` : ''}
+        </div>` : ''}`;
 
-      return `<li class="res-ts-item" data-ts-idx="${idx}" data-topics='${JSON.stringify(tArr)}'>
+      return `<li class="res-ts-item" data-talk-idx="${idx}" data-topics='${JSON.stringify(tArr)}'>
+        <div class="res-ts-row">
+          <span class="res-ts-date">${esc(dateStr)}</span>
+          <div class="res-ts-main">
+            <div class="res-ts-title-row">
+              <span class="res-ts-name">${esc(tTitle)}</span>
+              <span class="res-ts-badge">${badge}</span>
+            </div>
+            ${metaLine ? `<span class="res-ts-loc">${esc(metaLine)}</span>` : ''}
+          </div>
+          <button class="res-expand-btn" aria-expanded="false" aria-controls="talk-${idx}" type="button">
+            <svg viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <div id="talk-${idx}" class="res-ts-expanded" hidden>${expandedHtml}</div>
+      </li>`;
+    };
+
+    // school item HTML (C14: separate section)
+    const schoolHtml = (item, idx) => {
+      const name    = item.name || '';
+      const dateStr = shortDate(item);
+      const tArr    = item.topics || [];
+      const tChips  = tArr.map(t => `<span class="res-topic-chip">${esc(t)}</span>`).join('');
+      const metaLine = [item.location, item.type, item.role].filter(Boolean).join(' · ');
+
+      const expandedHtml = `
+        ${item.subtitle    ? `<p class="pub-meta"><em>${esc(item.subtitle)}</em></p>` : ''}
+        ${item.description ? `<p class="pub-meta">${esc(item.description)}</p>` : ''}
+        ${peopleRow(slabels.directors, item.directors)}
+        ${peopleRow(slabels.speakers,  item.speakers)}
+        ${peopleRow(slabels.guests,    item.guests)}
+        ${tChips ? `<div class="res-proj-tags">${tChips}</div>` : ''}
+        ${item.url ? `<div class="res-ts-actions"><a class="res-btn res-btn--event" href="${escAttr(item.url)}" target="_blank" rel="noopener">${esc(schoolPgLbl)}</a></div>` : ''}`;
+
+      return `<li class="res-ts-item" data-school-idx="${idx}" data-topics='${JSON.stringify(tArr)}'>
         <div class="res-ts-row">
           <span class="res-ts-date">${esc(dateStr)}</span>
           <div class="res-ts-main">
             <div class="res-ts-title-row">
               <span class="res-ts-name">${esc(name)}</span>
-              <span class="res-ts-badge">${badge}</span>
             </div>
-            ${loc ? `<span class="res-ts-loc">${esc(loc)}</span>` : ''}
+            ${metaLine ? `<span class="res-ts-loc">${esc(metaLine)}</span>` : ''}
           </div>
-          <button class="res-expand-btn" aria-expanded="false" aria-controls="ts-${idx}" type="button">
+          <button class="res-expand-btn" aria-expanded="false" aria-controls="school-${idx}" type="button">
             <svg viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
         </div>
-        <div id="ts-${idx}" class="res-ts-expanded" hidden>${expandedHtml}</div>
+        <div id="school-${idx}" class="res-ts-expanded" hidden>${expandedHtml}</div>
       </li>`;
     };
 
-    // software: unified expandable row format (C2: no featured/other split)
+    // software: unified expandable row (C2; C15: lang chips + first-3 hidden)
+    const langKeyMap = { 'c++':'cpp', 'c':'c', 'cmake':'cmake', 'python':'python', 'latex':'latex', 'rust':'rust', 'java':'java' };
     const projHtml = (p, idx) => {
       const tChips   = (p.topics||[]).map(t => `<span class="res-topic-chip">${esc(t)}</span>`).join('');
-      const lChips   = (p.languages||[]).map(l => `<span class="res-lang-chip">${esc(l)}</span>`).join('');
+      const lChips   = (p.languages||[]).map(l => {
+        const dk = langKeyMap[l.toLowerCase()] || '';
+        return `<span class="res-lang-chip"${dk ? ` data-lang="${dk}"` : ''}>${esc(l)}</span>`;
+      }).join('');
       const mainLang = esc((p.languages||[])[0] || '');
       const expandedHtml = `
         ${p.description ? `<p class="pub-meta">${esc(p.description)}</p>` : ''}
         ${(tChips||lChips) ? `<div class="res-proj-tags">${tChips}${lChips}</div>` : ''}
         ${p.repo ? `<div class="res-ts-actions"><a class="res-btn res-btn--code" href="${escAttr(p.repo)}" target="_blank" rel="noopener">GitHub</a></div>` : ''}`;
-      return `<li class="res-ts-item res-proj-item" data-proj-idx="${idx}" data-topics='${JSON.stringify(p.topics||[])}'>
+      return `<li class="res-ts-item res-proj-item" data-proj-idx="${idx}" data-topics='${JSON.stringify(p.topics||[])}'${idx >= 3 ? ' hidden' : ''}>
         <div class="res-ts-row">
           <span class="res-ts-date">${mainLang}</span>
           <div class="res-ts-main">
@@ -1985,12 +2039,13 @@ li { margin-bottom: .15em; }
         </div>
       </div>` : '';
 
-    // sub-nav (C1: scroll-spy)
+    // sub-nav (C1: scroll-spy; C14: 4 sections with counts)
     const subNavHtml = `
       <nav class="res-subnav" aria-label="${esc(isIt ? 'Sezioni ricerca' : 'Research sections')}">
-        <a class="res-subnav-link res-subnav-link--active" data-section="res-pubs" href="#res-pubs">${esc(pubsLabel)}</a>
-        <a class="res-subnav-link" data-section="res-talks" href="#res-talks">${esc(talksLabel)}</a>
-        <a class="res-subnav-link" data-section="res-software" href="#res-software">${esc(softLabel)}</a>
+        <a class="res-subnav-link res-subnav-link--active" data-section="res-pubs" href="#res-pubs">${esc(pubsLabel)}<span class="res-subnav-count"> (${pubs.length})</span></a>
+        <a class="res-subnav-link" data-section="res-talks" href="#res-talks">${esc(talksLabel)}<span class="res-subnav-count"> (${talkItems.length})</span></a>
+        <a class="res-subnav-link" data-section="res-schools" href="#res-schools">${esc(schoolsLabel)}<span class="res-subnav-count"> (${schoolItems.length})</span></a>
+        <a class="res-subnav-link" data-section="res-software" href="#res-software">${esc(softLabel)}<span class="res-subnav-count"> (${projects.length})</span></a>
       </nav>`;
 
     // main HTML
@@ -2019,10 +2074,18 @@ li { margin-bottom: .15em; }
 
         <section id="res-talks" class="res-section">
           <h2>${esc(talksLabel)}</h2>
-          <ul class="res-ts-list" id="resTsList">
-            ${tsItems.map((item, i) => tsHtml(item, i)).join('')}
+          <ul class="res-ts-list" id="resTalksList">
+            ${talkItems.map((item, i) => talkHtml(item, i)).join('')}
           </ul>
-          <p class="res-no-results" id="resTsNoRes" hidden>${esc(noResults)}</p>
+          <p class="res-no-results" id="resTalksNoRes" hidden>${esc(noResults)}</p>
+        </section>
+
+        <section id="res-schools" class="res-section">
+          <h2>${esc(schoolsLabel)}</h2>
+          <ul class="res-ts-list" id="resSchoolsList">
+            ${schoolItems.map((item, i) => schoolHtml(item, i)).join('')}
+          </ul>
+          <p class="res-no-results" id="resSchoolsNoRes" hidden>${esc(noResults)}</p>
         </section>
 
         <section id="res-software" class="res-section">
@@ -2030,6 +2093,7 @@ li { margin-bottom: .15em; }
           <ul class="res-ts-list" id="resSoftList">
             ${projects.map((p, i) => projHtml(p, i)).join('')}
           </ul>
+          ${projects.length > 3 ? `<button class="res-soft-toggle" id="resSoftToggle" type="button" aria-expanded="false">${showAllLbl(projects.length)}</button>` : ''}
           <p class="res-no-results" id="resSoftNoRes" hidden>${esc(noResults)}</p>
         </section>
 
@@ -2047,37 +2111,75 @@ li { margin-bottom: .15em; }
     let searchQuery    = '';
     let activeTopicKey = null; // null = all
 
-    // topic filter apply
+    // topic filter apply (C1; C14: separate talks/schools; C15: show/hide beyond 3)
     const applyTopicFilter = () => {
+      const isFiltered = !!activeTopicKey;
+      const st = $('#resSoftToggle', app);
+      const isExpanded = st ? st.getAttribute('aria-expanded') === 'true' : false;
+      if (st) st.hidden = isFiltered;
+
+      // publications
       $$('.res-pub', app).forEach(el => {
-        const show = !activeTopicKey || (JSON.parse(el.dataset.topics||'[]')).includes(activeTopicKey);
+        const show = !isFiltered || (JSON.parse(el.dataset.topics||'[]')).includes(activeTopicKey);
         el.style.display = show ? '' : 'none';
       });
       $$('.res-year-group', app).forEach(g => {
         g.hidden = !g.querySelector('.res-pub:not([style*="display: none"])');
       });
       const visP = $$('.res-pub', app).filter(el => el.style.display !== 'none').length;
-      const visT = $$('.res-ts-item:not(.res-proj-item)', app).filter(el => {
-        const show = !activeTopicKey || (JSON.parse(el.dataset.topics||'[]')).includes(activeTopicKey);
+
+      // talks
+      const visTalks = $$('#resTalksList .res-ts-item', app).filter(el => {
+        const show = !isFiltered || (JSON.parse(el.dataset.topics||'[]')).includes(activeTopicKey);
         el.style.display = show ? '' : 'none';
         return show;
       }).length;
-      const visS = $$('.res-proj-item', app).filter(el => {
-        const show = !activeTopicKey || (JSON.parse(el.dataset.topics||'[]')).includes(activeTopicKey);
+
+      // schools
+      const visSchools = $$('#resSchoolsList .res-ts-item', app).filter(el => {
+        const show = !isFiltered || (JSON.parse(el.dataset.topics||'[]')).includes(activeTopicKey);
         el.style.display = show ? '' : 'none';
         return show;
       }).length;
-      const noResP = $('#resPubNoRes', app); if (noResP) noResP.hidden = visP > 0;
-      const noResT = $('#resTsNoRes', app);  if (noResT) noResT.hidden = visT > 0;
-      const noResS = $('#resSoftNoRes', app); if (noResS) noResS.hidden = visS > 0;
+
+      // software (C15: in filter mode show all matching, ignore first-3 limit)
+      let visSoft = 0;
+      $$('.res-proj-item', app).forEach((el, i) => {
+        if (isFiltered) {
+          const match = (JSON.parse(el.dataset.topics||'[]')).includes(activeTopicKey);
+          el.removeAttribute('hidden');
+          el.style.display = match ? '' : 'none';
+          if (match) visSoft++;
+        } else {
+          el.style.display = '';
+          el.hidden = i >= 3 && !isExpanded;
+          if (!el.hidden) visSoft++;
+        }
+      });
+
+      const noResP   = $('#resPubNoRes', app);     if (noResP)   noResP.hidden   = visP > 0;
+      const noResT   = $('#resTalksNoRes', app);   if (noResT)   noResT.hidden   = visTalks > 0;
+      const noResSc  = $('#resSchoolsNoRes', app); if (noResSc)  noResSc.hidden  = visSchools > 0;
+      const noResS   = $('#resSoftNoRes', app);    if (noResS)   noResS.hidden   = visSoft > 0;
+
+      // update sub-nav counts
+      const counts = { 'res-pubs': visP, 'res-talks': visTalks, 'res-schools': visSchools, 'res-software': visSoft };
+      $$('.res-subnav-link', app).forEach(l => {
+        const sc = l.querySelector('.res-subnav-count');
+        if (sc) sc.textContent = ` (${counts[l.dataset.section] ?? ''})`;
+      });
     };
 
-    // search apply (C6: threshold + highlight)
+    // search apply (C6; C9: also hide sub-nav and soft toggle in search mode)
     const applySearch = () => {
       const isSearch = searchQuery.length >= 2;
       const filterBar = app.querySelector('.res-filter-bar');
       if (filterBar) filterBar.hidden = isSearch;
-      $$('#res-pubs, #res-talks, #res-software', app).forEach(s => { s.hidden = isSearch; });
+      const subNav = app.querySelector('.res-subnav');
+      if (subNav) subNav.hidden = isSearch;
+      const st = $('#resSoftToggle', app);
+      if (st) st.hidden = isSearch;
+      $$('#res-pubs, #res-talks, #res-schools, #res-software', app).forEach(s => { s.hidden = isSearch; });
       const sv = $('#resSearchView', app);
       sv.hidden = !isSearch;
 
@@ -2091,7 +2193,9 @@ li { margin-bottom: .15em; }
       list.innerHTML = results.map(d => {
         const kind    = d._kind;
         const typeLbl = kind === 'pub' ? typeLabels.pub : kind === 'talk' ? typeLabels.talk : kind === 'school' ? typeLabels.school : typeLabels.project;
-        const name    = d.title || d.event || d.name || '';
+        const name    = kind === 'talk'   ? (d.talkTitle || d.event || '')
+                      : kind === 'school' ? (d.name || '')
+                      : (d.title || d.name || '');
         const sub     = kind === 'pub'
           ? formatAuthors(d.authors)
           : (kind === 'talk' ? esc([d.role, d.institution, d.date].filter(Boolean).join(' · '))
@@ -2159,8 +2263,8 @@ li { margin-bottom: .15em; }
       document.getElementById(link.dataset.section)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, { signal });
 
-    // IntersectionObserver for scroll-spy (C1)
-    const spySections = ['res-pubs','res-talks','res-software'].map(id => document.getElementById(id)).filter(Boolean);
+    // IntersectionObserver for scroll-spy (C1; C14: 4 sections)
+    const spySections = ['res-pubs','res-talks','res-schools','res-software'].map(id => document.getElementById(id)).filter(Boolean);
     const spyObs = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
         if (!entry.isIntersecting) return;
@@ -2169,6 +2273,45 @@ li { margin-bottom: .15em; }
       });
     }, { threshold: 0.15, rootMargin: '-72px 0px -50% 0px' });
     spySections.forEach(s => spyObs.observe(s));
+
+    // C9: activate last sub-nav item when scrolled to bottom of page
+    const spyScrollHandler = () => {
+      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
+        const last = spySections[spySections.length - 1];
+        if (last) $$('.res-subnav-link', app).forEach(l =>
+          l.classList.toggle('res-subnav-link--active', l.dataset.section === last.id));
+      }
+    };
+    window.addEventListener('scroll', spyScrollHandler, { signal, passive: true });
+
+    // make entire .res-ts-row clickable (C14)
+    app.addEventListener('click', (e) => {
+      const row = e.target.closest('.res-ts-row');
+      if (!row) return;
+      if (e.target.closest('a') || e.target.closest('button')) return;
+      const btn = row.querySelector('.res-expand-btn');
+      if (!btn) return;
+      const ctrlId  = btn.getAttribute('aria-controls');
+      const content = document.getElementById(ctrlId);
+      if (!content) return;
+      const open = btn.getAttribute('aria-expanded') === 'true';
+      btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+      btn.classList.toggle('res-expand-btn--open', !open);
+      content.hidden = open;
+    }, { signal });
+
+    // software show/hide toggle (C15)
+    const softToggle = $('#resSoftToggle', app);
+    if (softToggle) {
+      softToggle.addEventListener('click', () => {
+        const isExp = softToggle.getAttribute('aria-expanded') === 'true';
+        softToggle.setAttribute('aria-expanded', isExp ? 'false' : 'true');
+        softToggle.textContent = isExp ? showAllLbl(projects.length) : showFewLbl;
+        $$('.res-proj-item', app).forEach((el, i) => {
+          if (i >= 3) el.hidden = isExp;
+        });
+      });
+    }
 
     // abstract toggles
     app.addEventListener('click', (e) => {

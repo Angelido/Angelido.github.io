@@ -10,9 +10,20 @@
     "sortDate": "2026-02-05",
     "talkTitle": "Lossless Compression of Source Code using Large Language Models",
     "subtitle": "Revisiting Shannon's Symbol Ranking in the LLM Setting",
-    "link": "https://sites.google.com/view/sequencesworkshop/home?authuser=0",
+    "link": "https://sites.google.com/view/sequences2026/home",
     "poster": null,
-    "topics": ["Lossless compression", "Text compression", "Large Language Models (LLMs)"]
+    "topics": [
+      "Lossless compression",
+      "Text compression",
+      "Large Language Models (LLMs)"
+    ],
+    "description": "Presenta compressori basati su LLM per il codice sorgente che limitano le predizioni del symbol ranking ai primi T rank (T=1 o 63) e memorizzano come eccezioni i simboli fuori soglia. Valutati su 30 varianti di modello (19 LLM di base): fino al 37% di rapporto di compressione in più e throughput più alto del 40% rispetto ai compressori basati su LLM esistenti.",
+    "slides": null,
+    "organizers": [
+      "Golnaz Badkobeh",
+      "Gabriele Fici",
+      "Simon J. Puglisi"
+    ]
   },
   {
     "event": "A3Lab Inaugural Workshop: Algorithms, AI & Society",
@@ -27,6 +38,12 @@
     "subtitle": null,
     "link": "https://www.santannapisa.it/it/evento/a3lab-inaugural-workshop-algorithms-ai-society",
     "poster": "assets/pdf/A3Lab_poster.pdf",
-    "topics": ["Lossless compression", "Large Language Models (LLMs)"]
+    "topics": [
+      "Lossless compression",
+      "Large Language Models (LLMs)"
+    ],
+    "description": "Presentato nella Sessione III, Generative AI & Large Language Models. Workshop del 21 gennaio 2026, ore 9:30, Aula 3, Main Campus, Scuola Superiore Sant'Anna, Pisa.",
+    "slides": null,
+    "organizers": null
   }
 ]
