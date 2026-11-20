@@ -3887,33 +3887,6 @@ html[data-theme="dark"] .res-soft-toggle:hover{ color: #1a1320; }
   height: 1em;
 }
 
-/* search results overlay */
-.res-search-view{ margin-top: 0; }
-.res-search-results{
-  list-style: none;
-  margin: 0; padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: .8rem;
-}
-.res-sr-item{
-  padding: .7rem 0;
-  border-bottom: 1px solid var(--divider);
-}
-.res-sr-type{
-  font-size: .72rem;
-  font-weight: 600;
-  letter-spacing: .05em;
-  text-transform: uppercase;
-  color: var(--brand);
-  display: block;
-  margin-bottom: .2rem;
-}
-.res-sr-name{
-  font-weight: 600;
-  font-size: .95rem;
-  color: var(--text);
-}
 
 
 /* mobile tweaks */

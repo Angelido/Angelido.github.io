@@ -1781,14 +1781,14 @@ li { margin-bottom: .15em; }
     };
 
     // keep raw items for BM25 indexing and topic counting
-    const talkItems   = talks.map(t => ({ ...t, _kind: 'talk' }));
-    const schoolItems = schools.map(s => ({ ...s, _kind: 'school' }));
+    const talkItems   = talks.map((t, i) => ({ ...t, _kind: 'talk',   _resId: `talk-${i}` }));
+    const schoolItems = schools.map((s, i) => ({ ...s, _kind: 'school', _resId: `school-${i}` }));
 
     // C21: normalize to unified event format and merge; C36: copy all 4 topic/keyword fields
     const toEvent = (item) => {
       if (item._kind === 'talk') {
         return {
-          _srcKind: 'talk', sortDate: item.sortDate,
+          _srcKind: 'talk', _resId: item._resId, sortDate: item.sortDate,
           name: item.event, type: item.type, role: item.role,
           institution: item.institution,
           location: [item.city, item.country].filter(Boolean).join(', '),
@@ -1804,7 +1804,7 @@ li { margin-bottom: .15em; }
         };
       }
       return {
-        _srcKind: 'school', sortDate: item.sortDate,
+        _srcKind: 'school', _resId: item._resId, sortDate: item.sortDate,
         name: item.name, type: item.type, role: item.role,
         institution: null, location: item.location,
         date: null, dates: item.dates,
@@ -1840,10 +1840,10 @@ li { margin-bottom: .15em; }
 
     // BM25 index — C36: add effective topic labels + talkTopics + keywords + talkKeywords
     const allIndexItems = [
-      ...pubs.map(p => ({ ...p, _kind: 'pub' })),
+      ...pubs.map((p, i) => ({ ...p, _kind: 'pub', _resId: `pub-${i}` })),
       ...talkItems,
       ...schoolItems,
-      ...projects.map(p => ({ ...p, _kind: 'project' })),
+      ...projects.map((p, i) => ({ ...p, _kind: 'project', _resId: `proj-${i}` })),
     ].map(item => {
       const effLabels = [...effectiveTopics(item)]
         .map(k => { const t = taxonomy.find(x => x.key === k); return t ? t.label : k; })
@@ -1959,10 +1959,10 @@ li { margin-bottom: .15em; }
       const absBtn = p.abstract
         ? `<button class="res-btn res-btn--action res-btn--abstract" aria-expanded="false" type="button">${esc(abstractLbl)}</button>` : '';
 
-      return `<li class="res-pub" data-pub-idx="${globalIdx}" data-topics='${JSON.stringify(p.topics||[])}'>
+      return `<li class="res-pub" data-pub-idx="${globalIdx}" data-res-id="pub-${globalIdx}" data-topics='${JSON.stringify(p.topics||[])}'>
         ${metaParts ? `<div class="pub-meta res-pub-meta-line">${esc(metaParts)}</div>` : ''}
         ${reviewBadge(p.status)}
-        <h3 class="res-pub-title" lang="en">${esc(p.title)}</h3>
+        <h3 class="res-pub-title" lang="en" data-orig-title="${escAttr(p.title)}">${esc(p.title)}</h3>
         <div class="res-pub-authors pub-meta">${formatAuthors(p.authors)}</div>
         ${(topicChips||kwChips) ? `<div class="res-pub-tags">${topicChips}${(topicChips && kwChips) ? '<span class="res-tag-sep" aria-hidden="true"></span>' : ''}${kwChips}</div>` : ''}
         <div class="res-pub-buttons">${linkBtns}${citeMenu}${absBtn}</div>
@@ -2046,12 +2046,12 @@ li { margin-bottom: .15em; }
 
       // C30: data-topics contains all explicit topics for filtering via effectiveTopics
       const allEvTopics = [...(ev.topics||[]), ...(ev.talkTopics||[])];
-      return `<li class="res-ts-item" data-event-idx="${idx}" data-topics='${JSON.stringify(allEvTopics)}'>
+      return `<li class="res-ts-item" data-event-idx="${idx}" data-res-id="${escAttr(ev._resId||`event-${idx}`)}" data-topics='${JSON.stringify(allEvTopics)}'>
         <div class="res-ts-row">
           <span class="res-ts-date">${esc(dateStr)}</span>
           <div class="res-ts-main">
             <div class="res-ts-title-row">
-              <span class="res-ts-name">${esc(ev.name)}</span>
+              <span class="res-ts-name" data-orig-title="${escAttr(ev.name)}">${esc(ev.name)}</span>
               ${typeTag}${roleTag}
             </div>
             ${talkSubRow}
@@ -2085,23 +2085,21 @@ li { margin-bottom: .15em; }
       }).join('');
       const toolChips = [...(p.tools||[])].sort((a, b) => a.localeCompare(b, undefined, {sensitivity:'base'}))
         .map(t => `<span class="res-tool-chip">${esc(t)}</span>`).join('');
-      // C37: two separate rows — row1: topics+sep+keywords; row2: languages+tools
+      // C39: expanded shows only topics+sep+keywords; languages+tools stay in closed row always visible
       const row1 = (tChips || pKwChips)
         ? `<div class="res-proj-row">${tChips}${sepProj}${pKwChips}</div>` : '';
-      const row2 = (lChips || toolChips)
-        ? `<div class="res-proj-row">${lChips}${toolChips}</div>` : '';
       const expandedHtml = `
         ${p.description ? `<p class="pub-meta">${esc(p.description)}</p>` : ''}
-        ${row1}${row2}
+        ${row1}
         ${p.repo ? `<div class="res-ts-actions"><a class="res-btn res-btn--code" href="${escAttr(p.repo)}" target="_blank" rel="noopener">GitHub</a></div>` : ''}`;
-      // C37: closed row shows languages+tools; hidden when expanded (avoid duplication)
+      // C39: languages+tools always visible in closed row (no hide on expand)
       const closedChips = (lChips || toolChips)
-        ? `<div class="res-proj-langs" data-closed-langs="1">${lChips}${toolChips}</div>` : '';
-      return `<li class="res-ts-item res-proj-item" data-proj-idx="${idx}" data-topics='${JSON.stringify(p.topics||[])}'${idx >= 3 ? ' hidden' : ''}>
+        ? `<div class="res-proj-langs">${lChips}${toolChips}</div>` : '';
+      return `<li class="res-ts-item res-proj-item" data-proj-idx="${idx}" data-res-id="proj-${idx}" data-topics='${JSON.stringify(p.topics||[])}'${idx >= 3 ? ' hidden' : ''}>
         <div class="res-ts-row">
           <div class="res-ts-main">
             <div class="res-ts-title-row">
-              <span class="res-ts-name">${esc(p.title)}</span>
+              <span class="res-ts-name" data-orig-title="${escAttr(p.title)}">${esc(p.title)}</span>
             </div>
             ${closedChips}
           </div>
@@ -2182,10 +2180,7 @@ li { margin-bottom: .15em; }
           <p class="res-no-results" id="resSoftNoRes" hidden>${esc(noResults)}</p>
         </section>
 
-        <div id="resSearchView" class="res-search-view" hidden>
-          <ul class="res-search-results" id="resSearchList"></ul>
-          <p class="res-no-results" id="resSearchNoRes" hidden>${esc(noResults)}</p>
-        </div>
+        <p class="res-no-results" id="resGlobalNoRes" hidden>${esc(noResults)}</p>
 
         <div aria-live="polite" class="visually-hidden" id="resStatus"></div>
       </section>
@@ -2196,8 +2191,8 @@ li { margin-bottom: .15em; }
     let searchQuery    = '';
     let activeTopicKey = null; // null = all
 
-    // C36: check if item passes active topic filter using effectiveTopics (with implies)
-    const itemPassesFilter = (el) => {
+    // C40: check if item passes active topic filter (C36: flat effectiveTopics with implies)
+    const itemPassesTopic = (el) => {
       if (!activeTopicKey) return true;
       const explicit = JSON.parse(el.dataset.topics || '[]');
       const eff = new Set(explicit);
@@ -2205,34 +2200,52 @@ li { margin-bottom: .15em; }
       return eff.has(activeTopicKey);
     };
 
-    // topic filter apply (C21: 3 sections; C15: software show/hide; C36: flat effectiveTopics)
-    const applyTopicFilter = () => {
+    // C40: check if item passes BM25 search (always true when query < 2 chars)
+    let searchMatchSet = null; // Set of _id or index string; null = all pass
+    const itemPassesSearch = (el) => {
+      if (!searchMatchSet) return true;
+      return searchMatchSet.has(el.dataset.resId || '');
+    };
+
+    // C40: single applyView() — combines topic filter and search, updates subnav, sections, software limit
+    const applyView = () => {
       const isFiltered = !!activeTopicKey;
+      const isSearch   = searchQuery.length >= 2;
+      const isActive   = isFiltered || isSearch;
       const st = $('#resSoftToggle', app);
-      const isExpanded = st ? st.getAttribute('aria-expanded') === 'true' : false;
-      if (st) st.hidden = isFiltered;
+
+      // build search match set (single call; rawToks reused for highlighting)
+      let searchRawToks = [];
+      if (isSearch) {
+        const { docs: results, rawToks } = searchFn(searchQuery);
+        searchMatchSet = new Set(results.map(d => d._resId || ''));
+        searchRawToks = rawToks;
+      } else {
+        searchMatchSet = null;
+      }
 
       // publications
       $$('.res-pub', app).forEach(el => {
-        el.style.display = itemPassesFilter(el) ? '' : 'none';
+        el.style.display = (itemPassesTopic(el) && itemPassesSearch(el)) ? '' : 'none';
       });
       $$('.res-year-group', app).forEach(g => {
         g.hidden = !g.querySelector('.res-pub:not([style*="display: none"])');
       });
       const visP = $$('.res-pub', app).filter(el => el.style.display !== 'none').length;
 
-      // events (C21: merged; C30: effectiveTopics)
+      // events
       const visEv = $$('#resEventsList .res-ts-item', app).filter(el => {
-        const show = itemPassesFilter(el);
+        const show = itemPassesTopic(el) && itemPassesSearch(el);
         el.style.display = show ? '' : 'none';
         return show;
       }).length;
 
-      // software (C15: in filter mode show all matching, ignore first-3 limit)
+      // software (C40: if filtered/searching show all matching; else first-3 with toggle)
       let visSoft = 0;
+      const isExpanded = st ? st.getAttribute('aria-expanded') === 'true' : false;
       $$('.res-proj-item', app).forEach((el, i) => {
-        if (isFiltered) {
-          const match = itemPassesFilter(el);
+        if (isActive) {
+          const match = itemPassesTopic(el) && itemPassesSearch(el);
           el.removeAttribute('hidden');
           el.style.display = match ? '' : 'none';
           if (match) visSoft++;
@@ -2242,57 +2255,49 @@ li { margin-bottom: .15em; }
           if (!el.hidden) visSoft++;
         }
       });
+      if (st) st.hidden = isActive;
 
-      const noResP  = $('#resPubNoRes', app);    if (noResP)  noResP.hidden  = visP > 0;
-      const noResEv = $('#resEventsNoRes', app); if (noResEv) noResEv.hidden = visEv > 0;
+      // show/hide whole sections
+      const pubSec  = $('#res-pubs', app);
+      const evSec   = $('#res-events', app);
+      const softSec = $('#res-software', app);
+      if (pubSec)  pubSec.hidden  = visP   === 0;
+      if (evSec)   evSec.hidden   = visEv  === 0;
+      if (softSec) softSec.hidden = visSoft === 0;
+
+      // per-section no-results (keep for accessibility, though section is hidden when 0)
+      const noResP  = $('#resPubNoRes', app);    if (noResP)  noResP.hidden  = visP   > 0;
+      const noResEv = $('#resEventsNoRes', app); if (noResEv) noResEv.hidden = visEv  > 0;
       const noResS  = $('#resSoftNoRes', app);   if (noResS)  noResS.hidden  = visSoft > 0;
 
-      // update sub-nav counts
+      // global no-results message
+      const globalNoRes = $('#resGlobalNoRes', app);
+      if (globalNoRes) globalNoRes.hidden = (visP + visEv + visSoft) > 0;
+
+      // update sub-nav counts; dim 0-count links
       const counts = { 'res-pubs': visP, 'res-events': visEv, 'res-software': visSoft };
       $$('.res-subnav-link', app).forEach(l => {
         const sc = l.querySelector('.res-subnav-count');
         if (sc) sc.textContent = ` (${counts[l.dataset.section] ?? ''})`;
+        const dim = counts[l.dataset.section] === 0;
+        l.style.opacity = dim ? '.45' : '';
+        l.style.pointerEvents = dim ? 'none' : '';
+        l.setAttribute('aria-disabled', dim ? 'true' : 'false');
+        l.tabIndex = dim ? -1 : 0;
       });
+
+      // title highlighting
+      if (isSearch) {
+        $$('[data-orig-title]', app).forEach(el => {
+          el.innerHTML = highlight(el.dataset.origTitle || '', searchRawToks);
+        });
+      } else {
+        $$('[data-orig-title]', app).forEach(el => {
+          el.textContent = el.dataset.origTitle || '';
+        });
+      }
+
       updateSpyActive();
-    };
-
-    // search apply (C6; C9: also hide sub-nav and soft toggle in search mode)
-    const applySearch = () => {
-      const isSearch = searchQuery.length >= 2;
-      const filterBar = app.querySelector('.res-filter-bar');
-      if (filterBar) filterBar.hidden = isSearch;
-      const subNav = app.querySelector('.res-subnav');
-      if (subNav) subNav.hidden = isSearch;
-      const st = $('#resSoftToggle', app);
-      if (st) st.hidden = isSearch;
-      $$('#res-pubs, #res-events, #res-software', app).forEach(s => { s.hidden = isSearch; });
-      const sv = $('#resSearchView', app);
-      sv.hidden = !isSearch;
-
-      if (!isSearch) { applyTopicFilter(); return; }
-
-      const { docs: results, rawToks } = searchFn(searchQuery);
-      const noRes = $('#resSearchNoRes', app);
-      const list  = $('#resSearchList', app);
-      if (!results.length) { list.innerHTML = ''; noRes.hidden = false; return; }
-      noRes.hidden = true;
-      list.innerHTML = results.map(d => {
-        const kind    = d._kind;
-        const typeLbl = kind === 'pub' ? typeLabels.pub : kind === 'talk' ? typeLabels.talk : kind === 'school' ? typeLabels.school : typeLabels.project;
-        const name    = kind === 'talk'   ? (d.talkTitle || d.event || '')
-                      : kind === 'school' ? (d.name || '')
-                      : (d.title || d.name || '');
-        const sub     = kind === 'pub'
-          ? formatAuthors(d.authors)
-          : (kind === 'talk' ? esc([d.role, d.institution, d.date].filter(Boolean).join(' · '))
-            : kind === 'school' ? esc([d.role, d.location, d.dates].filter(Boolean).join(' · '))
-            : esc(d.description || ''));
-        return `<li class="res-sr-item">
-          <span class="res-sr-type">${esc(typeLbl)}</span>
-          <div class="res-sr-name">${highlight(name, rawToks)}</div>
-          ${sub ? `<div class="pub-meta">${sub}</div>` : ''}
-        </li>`;
-      }).join('');
     };
 
     // search input (debounced)
@@ -2301,12 +2306,12 @@ li { margin-bottom: .15em; }
     searchInput.addEventListener('input', debounce(() => {
       searchQuery = searchInput.value.trim();
       clearBtn.hidden = !searchQuery;
-      applySearch();
+      applyView();
     }, 150));
     clearBtn.addEventListener('click', () => {
       searchInput.value = ''; searchQuery = ''; clearBtn.hidden = true;
       searchInput.focus();
-      applySearch();
+      applyView();
     });
     // "/" shortcut; Esc empties search (C6)
     const keyHandler = (e) => {
@@ -2324,7 +2329,7 @@ li { margin-bottom: .15em; }
     searchInput.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && searchQuery) {
         searchInput.value = ''; searchQuery = ''; clearBtn.hidden = true;
-        applySearch();
+        applyView();
       }
     });
 
@@ -2351,28 +2356,38 @@ li { margin-bottom: .15em; }
         b.classList.toggle('res-tag--active', active);
         if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
-      applyTopicFilter();
+      applyView();
     }, { signal });
 
     // C17: scroll-spy via rAF (replaces IntersectionObserver; C21: 3 sections)
     const spySections = ['res-pubs','res-events','res-software'].map(id => document.getElementById(id)).filter(Boolean);
     const updateSpyActive = () => {
+      // C41: only consider visible sections (hidden ones have top=0 and mislead the spy)
+      const vis = spySections.filter(s => !s.hidden && s.getClientRects().length > 0);
+      if (!vis.length) {
+        $$('.res-subnav-link', app).forEach(l => l.classList.remove('res-subnav-link--active'));
+        return;
+      }
       const topbarEl  = document.querySelector('.topbar');
       const subnavEl  = app.querySelector('.res-subnav');
       const tbH = topbarEl ? topbarEl.getBoundingClientRect().height : 72;
       const snH = subnavEl ? subnavEl.getBoundingClientRect().height : 48;
       const offset = tbH + snH + 24;
-      const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-      let activeSec = spySections[0];
+      // C41: if page doesn't scroll, first visible section is active (don't apply atBottom)
+      const canScroll = document.documentElement.scrollHeight > window.innerHeight + 2;
+      const atBottom  = canScroll && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      let activeSec = vis[0];
       if (atBottom) {
-        activeSec = spySections[spySections.length - 1];
+        activeSec = vis[vis.length - 1];
       } else {
-        for (const s of spySections) {
+        for (const s of vis) {
           if (s.getBoundingClientRect().top <= offset) activeSec = s;
         }
       }
-      if (!activeSec) return;
-      $$('.res-subnav-link', app).forEach(l => l.classList.toggle('res-subnav-link--active', l.dataset.section === activeSec.id));
+      // C41: if selected section's subnav link is aria-disabled, fall back to first visible
+      const link = $$('.res-subnav-link', app).find(l => l.dataset.section === activeSec?.id);
+      if (link?.getAttribute('aria-disabled') === 'true') activeSec = vis[0];
+      $$('.res-subnav-link', app).forEach(l => l.classList.toggle('res-subnav-link--active', l.dataset.section === activeSec?.id));
     };
     let spyRaf = null;
     const spyScrollHandler = () => {
@@ -2434,6 +2449,7 @@ li { margin-bottom: .15em; }
         $$('.res-proj-item', app).forEach((el, i) => {
           if (i >= 3) el.hidden = isExp;
         });
+        applyView();
       });
     }
 
@@ -2460,9 +2476,6 @@ li { margin-bottom: .15em; }
       btn.setAttribute('aria-expanded', open ? 'false' : 'true');
       btn.classList.toggle('res-expand-btn--open', !open);
       content.hidden = open;
-      // C37: hide closed-row language chips when expanded (avoid duplication)
-      const closedLangs = btn.closest('.res-ts-item')?.querySelector('[data-closed-langs]');
-      if (closedLangs) closedLangs.hidden = !open;
     }, { signal });
 
     // cite dropdowns (C7: click-outside on document)
