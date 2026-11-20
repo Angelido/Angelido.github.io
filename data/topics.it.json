@@ -1,8 +1,8 @@
 [
-  "Lossless compression",
-  "Text compression",
-  "Algorithms on strings",
-  "Data structures",
-  "Large Language Models (LLMs)",
-  "AI for medicine"
+  {"key": "Lossless compression",          "label": "Compressione lossless",        "short": "Compressione"},
+  {"key": "Text compression",              "label": "Compressione testo",           "short": "Compr. testo"},
+  {"key": "Algorithms on strings",         "label": "Algoritmi su stringhe",        "short": "Su stringhe"},
+  {"key": "Data structures",               "label": "Strutture dati",               "short": "Strutture dati"},
+  {"key": "Large Language Models (LLMs)",  "label": "Grandi modelli linguistici",   "short": "LLM"},
+  {"key": "AI for medicine",               "label": "AI per la medicina",           "short": "AI medicina"}
 ]
