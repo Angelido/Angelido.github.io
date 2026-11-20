@@ -3146,24 +3146,43 @@ html[data-theme="dark"] #academic-map {
 ========================================================= */
 
 /* ---- button color tokens ---- */
+/*
+ * Forma → Colore (una regola):
+ * doc  (DOI, arXiv, PDF)   → terracotta  raggio 6px
+ * code (GitHub)            → teal        raggio 6px
+ * event (Event, Poster)    → ocra        raggio 6px
+ * action (Cite, Abstract)  → prugna      raggio 6px
+ * [data-kind="workshop"]   → verde muschio pieno  raggio 2px
+ * [data-kind="school"]     → blu ardesia pieno    raggio 2px
+ * [data-role="speaker"]    → rosa contorno        raggio 2px
+ * [data-role="student"]    → arancio scuro cont.  raggio 2px
+ * topic chip               → grigio               raggio 2px
+ * keyword chip             → sabbia               raggio 2px
+ * lang chip                → colore per linguaggio raggio 2px
+ * tool chip                → grigio tratteggiato   raggio 2px
+ */
 :root{
-  --btn-doc-bg:     rgba(184,80,32,.08);
-  --btn-doc-border: rgba(184,80,32,.40);
-  --btn-doc-text:   #a3441a;
-  --btn-doc-hover:  rgba(184,80,32,.88);
-  --btn-code-bg:     rgba(37,101,90,.08);
-  --btn-code-border: rgba(37,101,90,.40);
-  --btn-code-text:   #25655a;
-  --btn-code-hover:  rgba(37,101,90,.88);
-  --btn-event-bg:     rgba(138,106,31,.08);
-  --btn-event-border: rgba(138,106,31,.40);
-  --btn-event-text:   #6e5214;
-  --btn-event-hover:  rgba(138,106,31,.88);
+  --btn-doc-bg:          rgba(184,80,32,.08);
+  --btn-doc-border:      rgba(184,80,32,.40);
+  --btn-doc-text:        #a3441a;
+  --btn-doc-hover:       #a3441a;
+  --btn-doc-hover-text:  #fff;
+  --btn-code-bg:          rgba(37,101,90,.08);
+  --btn-code-border:      rgba(37,101,90,.40);
+  --btn-code-text:        #25655a;
+  --btn-code-hover:       #25655a;
+  --btn-code-hover-text:  #fff;
+  --btn-event-bg:          rgba(138,106,31,.08);
+  --btn-event-border:      rgba(138,106,31,.40);
+  --btn-event-text:        #6e5214;
+  --btn-event-hover:       #8a6a1f;
+  --btn-event-hover-text:  #fff;
   /* action (Cite + Abstract): plum */
-  --btn-act-bg:     rgba(107,74,122,.08);
-  --btn-act-border: rgba(107,74,122,.40);
-  --btn-act-text:   #5b3a6b;
-  --btn-act-hover:  rgba(107,74,122,.88);
+  --btn-act-bg:          rgba(107,74,122,.08);
+  --btn-act-border:      rgba(107,74,122,.40);
+  --btn-act-text:        #5b3a6b;
+  --btn-act-hover:       #6b4a7a;
+  --btn-act-hover-text:  #fff;
   /* hover bg for talk/school rows (C14) */
   --card-hover: rgba(15,23,42,.03);
   /* keyword chips: sandy (C12) */
@@ -3178,25 +3197,36 @@ html[data-theme="dark"] #academic-map {
   --lang-latex-text: #3a5a7a;  --lang-latex-bg: rgba(58,90,122,.08);   --lang-latex-border: rgba(58,90,122,.35);
   --lang-rust-text: #8a4b2a;   --lang-rust-bg: rgba(138,75,42,.08);    --lang-rust-border: rgba(138,75,42,.35);
   --lang-java-text: #9a3a3a;   --lang-java-bg: rgba(154,58,58,.08);    --lang-java-border: rgba(154,58,58,.35);
+  /* divider: separators inside .research-page (C25) */
+  --divider: rgba(15,23,42,.16);
+  /* event type/role tag colors (C26) */
+  --tag-workshop-bg:   #5c6b2e; --tag-workshop-text: #fff;
+  --tag-school-bg:     #3f6a8a; --tag-school-text:   #fff;
+  --tag-speaker-text: #a13d6b; --tag-speaker-bg: rgba(161,61,107,.08); --tag-speaker-border: rgba(161,61,107,.40);
+  --tag-student-text: #7a3a1a; --tag-student-bg: rgba(122,58,26,.08);  --tag-student-border: rgba(122,58,26,.40);
 }
 html[data-theme="dark"]{
-  --btn-doc-bg:     rgba(201,115,58,.12);
-  --btn-doc-border: rgba(201,115,58,.45);
-  --btn-doc-text:   #d4854a;
-  --btn-doc-hover:  rgba(201,115,58,.80);
-  --btn-code-bg:     rgba(157,191,176,.10);
-  --btn-code-border: rgba(157,191,176,.40);
-  --btn-code-text:   #9dbfb0;
-  --btn-code-hover:  rgba(157,191,176,.70);
-  --btn-event-bg:     rgba(217,180,90,.10);
-  --btn-event-border: rgba(217,180,90,.40);
-  --btn-event-text:   #d9b45a;
-  --btn-event-hover:  rgba(217,180,90,.70);
+  --btn-doc-bg:          rgba(201,115,58,.12);
+  --btn-doc-border:      rgba(201,115,58,.45);
+  --btn-doc-text:        #d4854a;
+  --btn-doc-hover:       #d4854a;
+  --btn-doc-hover-text:  #1b1a18;
+  --btn-code-bg:          rgba(157,191,176,.10);
+  --btn-code-border:      rgba(157,191,176,.40);
+  --btn-code-text:        #9dbfb0;
+  --btn-code-hover:       #9dbfb0;
+  --btn-code-hover-text:  #1b1a18;
+  --btn-event-bg:          rgba(217,180,90,.10);
+  --btn-event-border:      rgba(217,180,90,.40);
+  --btn-event-text:        #d9b45a;
+  --btn-event-hover:       #d9b45a;
+  --btn-event-hover-text:  #1b1a18;
   /* action (Cite + Abstract): plum dark */
-  --btn-act-bg:     rgba(196,165,209,.10);
-  --btn-act-border: rgba(196,165,209,.40);
-  --btn-act-text:   #c4a5d1;
-  --btn-act-hover:  rgba(196,165,209,.70);
+  --btn-act-bg:          rgba(196,165,209,.10);
+  --btn-act-border:      rgba(196,165,209,.40);
+  --btn-act-text:        #c4a5d1;
+  --btn-act-hover:       #c4a5d1;
+  --btn-act-hover-text:  #1b1a18;
   --card-hover: rgba(255,255,255,.04);
   --kw-bg:     rgba(217,180,90,.08);
   --kw-border: rgba(217,180,90,.30);
@@ -3208,6 +3238,11 @@ html[data-theme="dark"]{
   --lang-latex-text: #90b4d4;  --lang-latex-bg: rgba(144,180,212,.08); --lang-latex-border: rgba(144,180,212,.30);
   --lang-rust-text: #d9a07c;   --lang-rust-bg: rgba(217,160,124,.08);  --lang-rust-border: rgba(217,160,124,.30);
   --lang-java-text: #d98c8c;   --lang-java-bg: rgba(217,140,140,.08);  --lang-java-border: rgba(217,140,140,.30);
+  --divider: rgba(255,255,255,.14);
+  --tag-workshop-bg:   #b5c06a; --tag-workshop-text: #1b1a18;
+  --tag-school-bg:     #90b4d4; --tag-school-text:   #1b1a18;
+  --tag-speaker-text: #d68aae; --tag-speaker-bg: rgba(214,138,174,.10); --tag-speaker-border: rgba(214,138,174,.40);
+  --tag-student-text: #d49070; --tag-student-bg: rgba(212,144,112,.10); --tag-student-border: rgba(212,144,112,.40);
 }
 
 /* ---- link colours inside research sections (C3: no default blue) ---- */
@@ -3298,7 +3333,7 @@ html[data-theme="dark"] .res-tag:hover{
 .res-search-input{
   width: 100%;
   padding: .35rem .5rem .35rem 2rem;
-  border: 1px solid var(--card-border);
+  border: 1px solid var(--divider);
   border-radius: 6px;
   background: var(--panel);
   color: var(--text);
@@ -3334,7 +3369,7 @@ html[data-theme="dark"] .res-tag:hover{
   background: var(--bg);
   display: flex;
   gap: 0;
-  border-bottom: 1px solid var(--card-border);
+  border-bottom: 1px solid var(--divider);
   margin-bottom: 1.8rem;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
@@ -3387,7 +3422,7 @@ html[data-theme="dark"] .res-tag:hover{
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--card-border);
+  background: var(--divider);
 }
 .res-year-sep span{
   font-size: .78rem;
@@ -3504,14 +3539,15 @@ html[data-theme="dark"] .res-topic-chip{
   white-space: nowrap;
   line-height: 1.4;
 }
-.res-btn:hover{
+/* C24: generic hover only for unstyled buttons; colored variants override below */
+.res-btn:not(.res-btn--doc):not(.res-btn--code):not(.res-btn--event):not(.res-btn--action):hover{
   border-color: rgba(15,23,42,.4);
   background: rgba(15,23,42,.04);
 }
 html[data-theme="dark"] .res-btn{
   border-color: rgba(255,255,255,.18);
 }
-html[data-theme="dark"] .res-btn:hover{
+html[data-theme="dark"] .res-btn:not(.res-btn--doc):not(.res-btn--code):not(.res-btn--event):not(.res-btn--action):hover{
   border-color: rgba(255,255,255,.4);
   background: rgba(255,255,255,.05);
 }
@@ -3521,36 +3557,33 @@ html[data-theme="dark"] .res-btn:hover{
   border-color: var(--btn-doc-border);
   color: var(--btn-doc-text);
 }
-.res-btn--doc:hover{
+.res-btn--doc:hover, .res-btn--doc:focus-visible{
   background: var(--btn-doc-hover);
   border-color: var(--btn-doc-hover);
-  color: #fff;
+  color: var(--btn-doc-hover-text);
 }
-html[data-theme="dark"] .res-btn--doc:hover{ color: var(--bg); }
 /* code buttons: GitHub, Code */
 .res-btn--code{
   background: var(--btn-code-bg);
   border-color: var(--btn-code-border);
   color: var(--btn-code-text);
 }
-.res-btn--code:hover{
+.res-btn--code:hover, .res-btn--code:focus-visible{
   background: var(--btn-code-hover);
   border-color: var(--btn-code-hover);
-  color: #fff;
+  color: var(--btn-code-hover-text);
 }
-html[data-theme="dark"] .res-btn--code:hover{ color: var(--bg); }
 /* event buttons: Event, Poster, School page */
 .res-btn--event{
   background: var(--btn-event-bg);
   border-color: var(--btn-event-border);
   color: var(--btn-event-text);
 }
-.res-btn--event:hover{
+.res-btn--event:hover, .res-btn--event:focus-visible{
   background: var(--btn-event-hover);
   border-color: var(--btn-event-hover);
-  color: #fff;
+  color: var(--btn-event-hover-text);
 }
-html[data-theme="dark"] .res-btn--event:hover{ color: var(--bg); }
 /* action buttons: Cite + Abstract (plum, C10) */
 .res-btn--action{
   background: var(--btn-act-bg);
@@ -3558,13 +3591,12 @@ html[data-theme="dark"] .res-btn--event:hover{ color: var(--bg); }
   color: var(--btn-act-text);
 }
 .res-btn--action:hover,
+.res-btn--action:focus-visible,
 .res-btn--action[aria-expanded="true"]{
   background: var(--btn-act-hover);
   border-color: var(--btn-act-hover);
-  color: #fff;
+  color: var(--btn-act-hover-text);
 }
-html[data-theme="dark"] .res-btn--action:hover,
-html[data-theme="dark"] .res-btn--action[aria-expanded="true"]{ color: #1a1320; }
 .res-cite-caret{
   width: 9px;
   height: 6px;
@@ -3627,7 +3659,7 @@ html[data-theme="dark"] .res-cite-item:hover, html[data-theme="dark"] .res-cite-
 .res-pub-abstract{
   margin-top: .6rem;
   padding: .9rem 1.1rem;
-  border: 1px solid var(--card-border);
+  border: 1px solid var(--divider);
   background: rgba(15,23,42,.03);
   border-radius: 6px;
   font-size: .92rem;
@@ -3649,9 +3681,9 @@ html[data-theme="dark"] .res-pub-abstract{
   gap: 0;
 }
 .res-ts-item{
-  border-bottom: 1px solid var(--card-border);
+  border-bottom: 1px solid var(--divider);
 }
-.res-ts-item:first-child{ border-top: 1px solid var(--card-border); }
+.res-ts-item:first-child{ border-top: 1px solid var(--divider); }
 .res-expand-btn{
   background: none;
   border: none;
@@ -3812,6 +3844,35 @@ html[data-theme="dark"] .res-soft-toggle:hover{ color: #1a1320; }
 }
 .res-ev-block-hd:first-child{ margin-top: .3rem; }
 
+/* C26: event type tags (filled) and role tags (outlined) */
+.res-ts-badge[data-kind="workshop"]{ background: var(--tag-workshop-bg); color: var(--tag-workshop-text); border-color: transparent; }
+.res-ts-badge[data-kind="school"]  { background: var(--tag-school-bg);   color: var(--tag-school-text);   border-color: transparent; }
+.res-ts-role-badge[data-role="speaker"]{ color: var(--tag-speaker-text); background: var(--tag-speaker-bg); border-color: var(--tag-speaker-border); }
+.res-ts-role-badge[data-role="student"]{ color: var(--tag-student-text); background: var(--tag-student-bg); border-color: var(--tag-student-border); }
+
+/* C27: tool chips (dashed border, monospace, muted) */
+.res-tool-chip{
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .72rem;
+  padding: .08rem .4rem;
+  border-radius: 2px;
+  background: transparent;
+  border: 1px dashed var(--divider);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* C28: separator between topic chips and keyword chips */
+.res-tag-sep{
+  display: inline-block;
+  width: 1px;
+  align-self: stretch;
+  background: var(--divider);
+  margin: 0 .2rem;
+  vertical-align: middle;
+  height: 1em;
+}
+
 /* search results overlay */
 .res-search-view{ margin-top: 0; }
 .res-search-results{
@@ -3823,7 +3884,7 @@ html[data-theme="dark"] .res-soft-toggle:hover{ color: #1a1320; }
 }
 .res-sr-item{
   padding: .7rem 0;
-  border-bottom: 1px solid var(--card-border);
+  border-bottom: 1px solid var(--divider);
 }
 .res-sr-type{
   font-size: .72rem;

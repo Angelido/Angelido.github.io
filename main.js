@@ -1631,7 +1631,7 @@ li { margin-bottom: .15em; }
       if (!s) return [];
       return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length > 1 && !STOP.has(t));
     };
-    const W = { title: 3, topics: 2, keywords: 2, abstract: 1, description: 1, eventDescription: 1, authors: 1, venue: 1, event: 1, name: 1, talkTitle: 2, subtitle: 1, organizers: 1 };
+    const W = { title: 3, topics: 2, keywords: 2, abstract: 1, description: 1, eventDescription: 1, authors: 1, venue: 1, event: 1, name: 1, talkTitle: 2, subtitle: 1, organizers: 1, tools: 1 };
     const idx = docs.map((d) => {
       const tf = new Map();
       Object.entries(W).forEach(([field, w]) => {
@@ -1903,8 +1903,10 @@ li { margin-bottom: .15em; }
       const metaVenue = venueDisplay || (['preprint'].includes((p.status||'').toLowerCase()) ? 'Preprint' : '');
       const metaExtra = (!venueDisplay && arxivIdM) ? `arXiv:${arxivIdM}` : (pubPart || null);
       const metaParts = [p.year, metaVenue, metaExtra].filter(Boolean).join(' · ');
-      const topicChips = (p.topics||[]).map(t => `<span class="res-topic-chip">${esc(t)}</span>`).join('');
-      const kwChips    = (p.keywords||[]).map(k => `<span class="res-kw-chip">${esc(k)}</span>`).join('');
+      const topicTitle = isIt ? 'Topic (usato dai filtri)' : 'Topic (used by filters)';
+      const kwTitle    = isIt ? 'Parola chiave (usata dalla ricerca)' : 'Keyword (used by search)';
+      const topicChips = (p.topics||[]).map(t => `<span class="res-topic-chip" title="${escAttr(topicTitle)}" aria-label="${escAttr(topicTitle)}: ${escAttr(t)}">${esc(t)}</span>`).join('');
+      const kwChips    = (p.keywords||[]).map(k => `<span class="res-kw-chip" title="${escAttr(kwTitle)}" aria-label="${escAttr(kwTitle)}: ${escAttr(k)}">${esc(k)}</span>`).join('');
       const links      = (p.links||[]).filter(l => l.url);
       const linkBtns   = links.map(l => `<a class="res-btn${btnKind(l.label)}" href="${escAttr(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('');
       const citeMenu   = `<div class="res-cite-wrap" data-idx="${globalIdx}">
@@ -1926,7 +1928,7 @@ li { margin-bottom: .15em; }
         ${reviewBadge(p.status)}
         <h3 class="res-pub-title" lang="en">${esc(p.title)}</h3>
         <div class="res-pub-authors pub-meta">${formatAuthors(p.authors)}</div>
-        ${(topicChips||kwChips) ? `<div class="res-pub-tags">${topicChips}${kwChips}</div>` : ''}
+        ${(topicChips||kwChips) ? `<div class="res-pub-tags">${topicChips}${(topicChips && kwChips) ? '<span class="res-tag-sep" aria-hidden="true"></span>' : ''}${kwChips}</div>` : ''}
         <div class="res-pub-buttons">${linkBtns}${citeMenu}${absBtn}</div>
         ${p.abstract ? `<div class="res-pub-abstract" hidden lang="en"><p>${esc(p.abstract)}</p></div>` : ''}
         <div class="res-cite-feedback" aria-live="polite" aria-atomic="true"></div>
@@ -1956,8 +1958,12 @@ li { margin-bottom: .15em; }
       const dateStr  = shortDate(ev);
       const tArr     = ev.topics || [];
       const tChips   = tArr.map(t => `<span class="res-topic-chip">${esc(t)}</span>`).join('');
-      const typeTag  = ev.type ? `<span class="res-ts-badge">${esc(ev.type)}</span>` : '';
-      const roleTag  = ev.role ? `<span class="res-ts-role-badge">${esc(ev.role)}</span>` : '';
+      // C26: data-kind / data-role attributes drive CSS colors
+      const kindKey = ev._srcKind === 'school' ? 'school' : (ev.type || '').toLowerCase().includes('workshop') ? 'workshop' : '';
+      const typeTag  = ev.type ? `<span class="res-ts-badge"${kindKey ? ` data-kind="${kindKey}"` : ''}>${esc(ev.type)}</span>` : '';
+      const roleKey  = (ev.role || '').toLowerCase().includes('speaker') || (ev.role || '').toLowerCase().includes('relatore') ? 'speaker'
+                     : (ev.role || '').toLowerCase().includes('student') || (ev.role || '').toLowerCase().includes('studente') ? 'student' : '';
+      const roleTag  = ev.role ? `<span class="res-ts-role-badge"${roleKey ? ` data-role="${roleKey}"` : ''}>${esc(ev.role)}</span>` : '';
       const talkSubRow = ev.talk
         ? `<div class="res-ts-talk-row"><span class="res-ts-talk-label">Talk:</span><span class="res-ts-talk-title" lang="en">${esc(ev.talk.title)}</span></div>` : '';
 
@@ -2007,25 +2013,28 @@ li { margin-bottom: .15em; }
       </li>`;
     };
 
-    // software (C2/C15/C19: no date column, lang chips in closed row)
+    // software (C2/C15/C19: no date column; C27: tools separate from languages)
     const langKeyMap = { 'c++':'cpp', 'c':'c', 'cmake':'cmake', 'python':'python', 'latex':'latex', 'rust':'rust', 'java':'java' };
     const projHtml = (p, idx) => {
       const tChips   = (p.topics||[]).map(t => `<span class="res-topic-chip">${esc(t)}</span>`).join('');
       const lChips   = (p.languages||[]).map(l => {
         const dk = langKeyMap[l.toLowerCase()] || '';
+        if (!dk) console.warn('[Research] unknown language color:', l);
         return `<span class="res-lang-chip"${dk ? ` data-lang="${dk}"` : ''}>${esc(l)}</span>`;
       }).join('');
+      const toolChips = (p.tools||[]).map(t => `<span class="res-tool-chip">${esc(t)}</span>`).join('');
       const expandedHtml = `
         ${p.description ? `<p class="pub-meta">${esc(p.description)}</p>` : ''}
-        ${(tChips||lChips) ? `<div class="res-proj-tags">${tChips}${lChips}</div>` : ''}
+        ${(tChips||lChips||toolChips) ? `<div class="res-proj-tags">${tChips}${lChips}${toolChips}</div>` : ''}
         ${p.repo ? `<div class="res-ts-actions"><a class="res-btn res-btn--code" href="${escAttr(p.repo)}" target="_blank" rel="noopener">GitHub</a></div>` : ''}`;
+      const closedChips = lChips || toolChips ? `<div class="res-proj-langs">${lChips}${toolChips}</div>` : '';
       return `<li class="res-ts-item res-proj-item" data-proj-idx="${idx}" data-topics='${JSON.stringify(p.topics||[])}'${idx >= 3 ? ' hidden' : ''}>
         <div class="res-ts-row">
           <div class="res-ts-main">
             <div class="res-ts-title-row">
               <span class="res-ts-name">${esc(p.title)}</span>
             </div>
-            ${lChips ? `<div class="res-proj-langs">${lChips}</div>` : ''}
+            ${closedChips}
           </div>
           <button class="res-expand-btn" aria-expanded="false" aria-controls="proj-${idx}" type="button">
             <svg viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
