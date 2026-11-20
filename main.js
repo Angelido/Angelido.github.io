@@ -1631,7 +1631,7 @@ li { margin-bottom: .15em; }
       if (!s) return [];
       return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length > 1 && !STOP.has(t));
     };
-    const W = { title: 3, topics: 2, talkTopics: 2, _effectiveTopicLabels: 1, keywords: 2, abstract: 1, description: 1, eventDescription: 1, authors: 1, venue: 1, event: 1, name: 1, talkTitle: 2, subtitle: 1, organizers: 1, tools: 1 };
+    const W = { title: 3, topics: 2, talkTopics: 2, keywords: 2, talkKeywords: 2, _effectiveTopicLabels: 1, abstract: 1, description: 1, eventDescription: 1, authors: 1, venue: 1, event: 1, name: 1, talkTitle: 2, subtitle: 1, organizers: 1, tools: 1 };
     const idx = docs.map((d) => {
       const tf = new Map();
       Object.entries(W).forEach(([field, w]) => {
@@ -1784,7 +1784,7 @@ li { margin-bottom: .15em; }
     const talkItems   = talks.map(t => ({ ...t, _kind: 'talk' }));
     const schoolItems = schools.map(s => ({ ...s, _kind: 'school' }));
 
-    // C21: normalize to unified event format and merge
+    // C21: normalize to unified event format and merge; C36: copy all 4 topic/keyword fields
     const toEvent = (item) => {
       if (item._kind === 'talk') {
         return {
@@ -1798,7 +1798,9 @@ li { margin-bottom: .15em; }
           about: item.eventDescription || null,
           organizers: Array.isArray(item.organizers) && item.organizers.length ? item.organizers : null,
           directors: null, speakers: null, guests: null,
-          url: item.link, topics: item.topics || [],
+          url: item.link,
+          topics: item.topics || [], keywords: item.keywords || [],
+          talkTopics: item.talkTopics || [], talkKeywords: item.talkKeywords || [],
         };
       }
       return {
@@ -1808,50 +1810,45 @@ li { margin-bottom: .15em; }
         date: null, dates: item.dates,
         talk: null, about: item.description || null, organizers: null,
         directors: item.directors || null, speakers: item.speakers || null, guests: item.guests || null,
-        url: item.url, topics: item.topics || [],
+        url: item.url,
+        topics: item.topics || [], keywords: item.keywords || [],
+        talkTopics: item.talkTopics || [], talkKeywords: item.talkKeywords || [],
       };
     };
     const eventItems = [...talkItems, ...schoolItems]
       .map(toEvent)
       .sort((a, b) => (b.sortDate || '').localeCompare(a.sortDate || ''));
 
-    // C30: topic hierarchy helpers
-    const parentMap = new Map(taxonomy.map(t => [t.key, t.parent]));
-    const getAncestors = (key) => {
-      const ancs = [];
-      let p = parentMap.get(key);
-      while (p) { ancs.push(p); p = parentMap.get(p); }
-      return ancs;
-    };
+    // C36: flat topics with implies (no parent/hierarchy)
+    // implies: topics logically implied for filtering/counting only (never shown as chips)
+    const impliesMap = new Map(taxonomy.map(t => [t.key, t.implies || []]));
     const effectiveTopics = (item) => {
       const explicit = [...(item.topics || []), ...(item.talkTopics || [])];
       const all = new Set(explicit);
-      explicit.forEach(k => getAncestors(k).forEach(a => all.add(a)));
+      explicit.forEach(k => { impliesMap.get(k)?.forEach(a => all.add(a)); });
       return all;
     };
     const allBaseItems = [...pubs, ...talks, ...schools, ...projects];
     const countTopic = (key) => allBaseItems.filter(x => effectiveTopics(x).has(key)).length;
 
-    // C30: separate macro (parent=null) and sub-topics; filter bar shows only macros
-    const macroTopics = taxonomy.filter(t => t.parent === null);
-    const subTopicsAll = taxonomy.filter(t => t.parent !== null);
-    const topicsWithCount = macroTopics
-      .map(t => ({ ...t, count: countTopic(t.key) }))
-      .sort((a, b) => b.count - a.count);
-    const shownMacros  = topicsWithCount.filter(t => t.count >= 2).slice(0, 6);
-    const hiddenMacros = topicsWithCount.filter(t => !shownMacros.includes(t));
+    // filter bar: topics with count ≥ 2, max 6, sorted by count desc (tie: file order)
+    const topicsWithCount = taxonomy
+      .map((t, i) => ({ ...t, count: countTopic(t.key), _fileIdx: i }))
+      .sort((a, b) => b.count - a.count || a._fileIdx - b._fileIdx);
+    const shownTopics  = topicsWithCount.filter(t => t.count >= 2).slice(0, 6);
+    const hiddenTopics = topicsWithCount.filter(t => !shownTopics.includes(t));
 
-    // BM25 index — C30: add effective topic labels per item
+    // BM25 index — C36: add effective topic labels + talkTopics + keywords + talkKeywords
     const allIndexItems = [
       ...pubs.map(p => ({ ...p, _kind: 'pub' })),
       ...talkItems,
       ...schoolItems,
       ...projects.map(p => ({ ...p, _kind: 'project' })),
     ].map(item => {
-      const topicLabels = [...effectiveTopics(item)]
+      const effLabels = [...effectiveTopics(item)]
         .map(k => { const t = taxonomy.find(x => x.key === k); return t ? t.label : k; })
         .join(' ');
-      return { ...item, _effectiveTopicLabels: topicLabels };
+      return { ...item, _effectiveTopicLabels: effLabels };
     });
     const searchFn = buildResearchIndex(allIndexItems);
 
@@ -1917,13 +1914,15 @@ li { margin-bottom: .15em; }
       } catch (e) { /* silent */ }
     };
 
-    // C30: render a topic chip (macro=filled, sub=dashed); must be before pubHtml/eventHtml/projHtml
+    // C36: flat topic chip — always full label, always grey .res-topic-chip; must be before pubHtml/eventHtml/projHtml
     const topicChipHtml = (key) => {
       const t = taxonomy.find(x => x.key === key);
-      const lbl = t ? esc(t.short || t.label) : esc(key);
-      const isSub = t && t.parent !== null;
-      return `<span class="${isSub ? 'res-topic-chip--sub' : 'res-topic-chip'}">${lbl}</span>`;
+      const lbl = t ? esc(t.label) : esc(key);
+      return `<span class="res-topic-chip">${lbl}</span>`;
     };
+    // C36: keyword chip (yellow) — same as today
+    const kwChipHtml = (kw, kwTitle) =>
+      `<span class="res-kw-chip" title="${escAttr(kwTitle)}" aria-label="${escAttr(kwTitle)}: ${escAttr(kw)}">${esc(kw)}</span>`;
 
     // pub HTML (C5: button kinds; C7: deduplicated meta)
     const pubHtml = (p, globalIdx) => {
@@ -1936,8 +1935,14 @@ li { margin-bottom: .15em; }
       const metaExtra = (!venueDisplay && arxivIdM) ? `arXiv:${arxivIdM}` : (pubPart || null);
       const metaParts = [p.year, metaVenue, metaExtra].filter(Boolean).join(' · ');
       const kwTitle    = isIt ? 'Parola chiave (usata dalla ricerca)' : 'Keyword (used by search)';
-      const topicChips = (p.topics||[]).map(k => topicChipHtml(k)).join('');
-      const kwChips    = (p.keywords||[]).map(k => `<span class="res-kw-chip" title="${escAttr(kwTitle)}" aria-label="${escAttr(kwTitle)}: ${escAttr(k)}">${esc(k)}</span>`).join('');
+      // C36: topics in file order; keywords alphabetical
+      const sortedTopics = [...(p.topics||[])].sort((a, b) => {
+        const ia = taxonomy.findIndex(x => x.key === a), ib = taxonomy.findIndex(x => x.key === b);
+        return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+      });
+      const topicChips = sortedTopics.map(k => topicChipHtml(k)).join('');
+      const kwChips    = [...(p.keywords||[])].sort((a, b) => a.localeCompare(b, undefined, {sensitivity:'base'}))
+        .map(k => kwChipHtml(k, kwTitle)).join('');
       const links      = (p.links||[]).filter(l => l.url);
       const linkBtns   = links.map(l => `<a class="res-btn${btnKind(l.label)}" href="${escAttr(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('');
       const citeMenu   = `<div class="res-cite-wrap" data-idx="${globalIdx}">
@@ -1987,9 +1992,17 @@ li { margin-bottom: .15em; }
     // C21: unified event item HTML (talks + schools merged)
     const eventHtml = (ev, idx) => {
       const dateStr  = shortDate(ev);
-      // C30: event topics → "About" block; talkTopics → "My talk" block; no chips in closed row
-      const evChips  = (ev.topics||[]).map(k => topicChipHtml(k)).join('');
-      const tkChips  = (ev.talkTopics||[]).map(k => topicChipHtml(k)).join('');
+      // C36: event topics+keywords in "About"; talkTopics+talkKeywords in "My talk"; no chips in closed row
+      const kwTitle = isIt ? 'Parola chiave (usata dalla ricerca)' : 'Keyword (used by search)';
+      const sortTopicArr = (arr) => [...(arr||[])].sort((a, b) => {
+        const ia = taxonomy.findIndex(x => x.key === a), ib = taxonomy.findIndex(x => x.key === b);
+        return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+      });
+      const sortKwArr = (arr) => [...(arr||[])].sort((a, b) => a.localeCompare(b, undefined, {sensitivity:'base'}));
+      const evChips  = sortTopicArr(ev.topics).map(k => topicChipHtml(k)).join('');
+      const evKwChips = sortKwArr(ev.keywords).map(k => kwChipHtml(k, kwTitle)).join('');
+      const tkChips  = sortTopicArr(ev.talkTopics).map(k => topicChipHtml(k)).join('');
+      const tkKwChips = sortKwArr(ev.talkKeywords).map(k => kwChipHtml(k, kwTitle)).join('');
       // C26: data-kind / data-role attributes drive CSS colors
       const kindKey = ev._srcKind === 'school' ? 'school' : (ev.type || '').toLowerCase().includes('workshop') ? 'workshop' : '';
       const typeTag  = ev.type ? `<span class="res-ts-badge"${kindKey ? ` data-kind="${kindKey}"` : ''}>${esc(ev.type)}</span>` : '';
@@ -1999,7 +2012,9 @@ li { margin-bottom: .15em; }
       const talkSubRow = ev.talk
         ? `<div class="res-ts-talk-row"><span class="res-ts-talk-label">Talk:</span><span class="res-ts-talk-title" lang="en">${esc(ev.talk.title)}</span></div>` : '';
 
-      // "About the event" block
+      // "About the event" block — C36: topics + separator + keywords
+      const evTagsRow = (evChips || evKwChips)
+        ? `<div class="res-proj-tags" style="margin-top:.4rem">${evChips}${(evChips && evKwChips) ? '<span class="res-tag-sep" aria-hidden="true"></span>' : ''}${evKwChips}</div>` : '';
       const aboutBlock = `
         <div class="res-ev-block-hd">${esc(aboutEventLbl)}</div>
         ${ev.about ? `<p class="pub-meta">${esc(ev.about)}</p>` : ''}
@@ -2010,23 +2025,24 @@ li { margin-bottom: .15em; }
         ${peopleRow(slabels.directors, ev.directors)}
         ${peopleRow(slabels.speakers,  ev.speakers)}
         ${peopleRow(slabels.guests,    ev.guests)}
+        ${evTagsRow}
         ${ev.url ? `<div class="res-ts-actions"><a class="res-btn res-btn--event" href="${escAttr(ev.url)}" target="_blank" rel="noopener">${esc(ev._srcKind === 'school' ? schoolPgLbl : eventLbl)}</a></div>` : ''}`;
 
-      // "My talk" block (only if talk exists)
+      // "My talk" block (only if talk exists); C36: talkTopics + separator + talkKeywords
+      const tkTagsRow = (tkChips || tkKwChips)
+        ? `<div class="res-proj-tags" style="margin-top:.4rem">${tkChips}${(tkChips && tkKwChips) ? '<span class="res-tag-sep" aria-hidden="true"></span>' : ''}${tkKwChips}</div>` : '';
       const myTalkBlock = ev.talk ? `
         <div class="res-ev-block-hd">${esc(myTalkLbl)}</div>
         <div class="res-ts-talktitle" lang="en">${esc(ev.talk.title)}</div>
         ${ev.talk.subtitle ? `<p class="pub-meta"><em>${esc(ev.talk.subtitle)}</em></p>` : ''}
         ${ev.talk.description ? `<p class="pub-meta">${esc(ev.talk.description)}</p>` : ''}
-        ${tkChips ? `<div class="res-proj-tags" style="margin-top:.4rem">${tkChips}</div>` : ''}
+        ${tkTagsRow}
         ${(ev.talk.poster||ev.talk.slides) ? `<div class="res-ts-actions">
           ${ev.talk.poster ? `<a class="res-btn res-btn--event" href="${escAttr(ev.talk.poster)}" target="_blank" rel="noopener">${esc(posterLbl)}</a>` : ''}
           ${ev.talk.slides ? `<a class="res-btn res-btn--doc"   href="${escAttr(ev.talk.slides)}" target="_blank" rel="noopener">${esc(slidesLbl)}</a>` : ''}
         </div>` : ''}` : '';
 
-      // C30: about chips in "About" block (only if no "My talk"); nothing in closed row
-      const expandedHtml = `${aboutBlock}${myTalkBlock}
-        ${(!ev.talk && evChips) ? `<div class="res-proj-tags" style="margin-top:.4rem">${evChips}</div>` : ''}`;
+      const expandedHtml = `${aboutBlock}${myTalkBlock}`;
 
       // C30: data-topics contains all explicit topics for filtering via effectiveTopics
       const allEvTopics = [...(ev.topics||[]), ...(ev.talkTopics||[])];
@@ -2052,16 +2068,26 @@ li { margin-bottom: .15em; }
     // software (C2/C15/C19: no date column; C27: tools separate from languages)
     const langKeyMap = { 'c++':'cpp', 'c':'c', 'cmake':'cmake', 'python':'python', 'latex':'latex', 'rust':'rust', 'java':'java' };
     const projHtml = (p, idx) => {
-      const tChips   = (p.topics||[]).map(k => topicChipHtml(k)).join('');
-      const lChips   = (p.languages||[]).map(l => {
+      // C36: topics in file order; keywords/languages/tools alphabetical
+      const kwTitle = isIt ? 'Parola chiave (usata dalla ricerca)' : 'Keyword (used by search)';
+      const sortedPTopics = [...(p.topics||[])].sort((a, b) => {
+        const ia = taxonomy.findIndex(x => x.key === a), ib = taxonomy.findIndex(x => x.key === b);
+        return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+      });
+      const tChips   = sortedPTopics.map(k => topicChipHtml(k)).join('');
+      const pKwChips = [...(p.keywords||[])].sort((a, b) => a.localeCompare(b, undefined, {sensitivity:'base'}))
+        .map(k => kwChipHtml(k, kwTitle)).join('');
+      const sepProj  = (tChips && pKwChips) ? '<span class="res-tag-sep" aria-hidden="true"></span>' : '';
+      const lChips   = [...(p.languages||[])].sort((a, b) => a.localeCompare(b, undefined, {sensitivity:'base'})).map(l => {
         const dk = langKeyMap[l.toLowerCase()] || '';
         if (!dk) console.warn('[Research] unknown language color:', l);
         return `<span class="res-lang-chip"${dk ? ` data-lang="${dk}"` : ''}>${esc(l)}</span>`;
       }).join('');
-      const toolChips = (p.tools||[]).map(t => `<span class="res-tool-chip">${esc(t)}</span>`).join('');
+      const toolChips = [...(p.tools||[])].sort((a, b) => a.localeCompare(b, undefined, {sensitivity:'base'}))
+        .map(t => `<span class="res-tool-chip">${esc(t)}</span>`).join('');
       const expandedHtml = `
         ${p.description ? `<p class="pub-meta">${esc(p.description)}</p>` : ''}
-        ${(tChips||lChips||toolChips) ? `<div class="res-proj-tags">${tChips}${lChips}${toolChips}</div>` : ''}
+        ${(tChips||pKwChips||lChips||toolChips) ? `<div class="res-proj-tags">${tChips}${sepProj}${pKwChips}${lChips}${toolChips}</div>` : ''}
         ${p.repo ? `<div class="res-ts-actions"><a class="res-btn res-btn--code" href="${escAttr(p.repo)}" target="_blank" rel="noopener">GitHub</a></div>` : ''}`;
       const closedChips = lChips || toolChips ? `<div class="res-proj-langs">${lChips}${toolChips}</div>` : '';
       return `<li class="res-ts-item res-proj-item" data-proj-idx="${idx}" data-topics='${JSON.stringify(p.topics||[])}'${idx >= 3 ? ' hidden' : ''}>
@@ -2080,23 +2106,24 @@ li { margin-bottom: .15em; }
       </li>`;
     };
 
-    // C30: filter bar — macro topics only (parent=null, count≥2, max 6) + "More topics" if needed
-    const moreTopicsLbl = (n) => isIt ? `Altri topic (${n})` : `More topics (${n})`;
-    const filterBarHtml = shownMacros.length ? `
+    // C36: flat filter bar — one row, topics with count≥2 max 6, "More topics (N)"/"Fewer topics" toggle
+    const moreTopicsLbl  = (n) => isIt ? `Altri topic (${n})` : `More topics (${n})`;
+    const fewerTopicsLbl = () => isIt ? 'Meno topic' : 'Fewer topics';
+    const filterBarHtml = shownTopics.length ? `
       <div class="res-filter-bar">
         <div class="res-tags-row" id="resFilterRow">
           <button class="res-tag res-tag--active" data-topic="" aria-pressed="true">${esc(filterAll)}</button>
-          ${shownMacros.map(t => `<button class="res-tag" data-topic="${escAttr(t.key)}" aria-pressed="false">
-            ${esc(t.short || t.label)}<span class="res-tag-count">${t.count}</span>
+          ${shownTopics.map(t => `<button class="res-tag" data-topic="${escAttr(t.key)}" aria-pressed="false">
+            ${esc(t.label)}<span class="res-tag-count">${t.count}</span>
           </button>`).join('')}
-          ${hiddenMacros.length ? `<button class="res-tag" id="resMoreTopics" aria-expanded="false" data-topic-more="1">
-            ${esc(moreTopicsLbl(hiddenMacros.length))}
+          ${hiddenTopics.length ? `<button class="res-tag" id="resMoreTopics" aria-expanded="false" data-topic-more="1">
+            ${esc(moreTopicsLbl(hiddenTopics.length))}
           </button>` : ''}
-          ${hiddenMacros.map(t => `<button class="res-tag" data-topic="${escAttr(t.key)}" aria-pressed="false" hidden>
-            ${esc(t.short || t.label)}<span class="res-tag-count">${t.count}</span>
+          ${hiddenTopics.map(t => `<button class="res-tag" data-topic="${escAttr(t.key)}" aria-pressed="false" hidden>
+            ${esc(t.label)}<span class="res-tag-count">${t.count}</span>
           </button>`).join('')}
         </div>
-        <div class="res-filter-subrow" id="resFilterSubrow" aria-live="polite"></div>
+        <div aria-live="polite" class="visually-hidden" id="resFilterStatus"></div>
       </div>` : '';
 
     // sub-nav (C21: 3 sections; C17: counts updated by scroll-spy)
@@ -2162,41 +2189,21 @@ li { margin-bottom: .15em; }
     let searchQuery    = '';
     let activeTopicKey = null; // null = all
 
-    // C30: check if item passes active topic filter using effectiveTopics
+    // C36: check if item passes active topic filter using effectiveTopics (with implies)
     const itemPassesFilter = (el) => {
       if (!activeTopicKey) return true;
       const explicit = JSON.parse(el.dataset.topics || '[]');
       const eff = new Set(explicit);
-      explicit.forEach(k => getAncestors(k).forEach(a => eff.add(a)));
+      explicit.forEach(k => { impliesMap.get(k)?.forEach(a => eff.add(a)); });
       return eff.has(activeTopicKey);
     };
 
-    // C30: update sub-topic row under filter bar
-    const updateSubrow = () => {
-      const subrow = $('#resFilterSubrow', app);
-      if (!subrow) return;
-      if (!activeTopicKey) { subrow.innerHTML = ''; return; }
-      const activeMacro = macroTopics.find(t => t.key === activeTopicKey);
-      if (!activeMacro) { subrow.innerHTML = ''; return; }
-      const children = subTopicsAll.filter(t => t.parent === activeTopicKey);
-      if (!children.length) { subrow.innerHTML = ''; return; }
-      subrow.innerHTML = children.map(t => {
-        const cnt = countTopic(t.key);
-        if (!cnt) return '';
-        return `<button class="res-tag" data-topic="${escAttr(t.key)}" aria-pressed="false" style="font-size:.74rem;padding:.15rem .5rem">
-          ${esc(t.short || t.label)}<span class="res-tag-count">${cnt}</span>
-        </button>`;
-      }).join('');
-    };
-
-    // topic filter apply (C21: 3 sections; C15: software show/hide; C30: effectiveTopics)
+    // topic filter apply (C21: 3 sections; C15: software show/hide; C36: flat effectiveTopics)
     const applyTopicFilter = () => {
       const isFiltered = !!activeTopicKey;
       const st = $('#resSoftToggle', app);
       const isExpanded = st ? st.getAttribute('aria-expanded') === 'true' : false;
       if (st) st.hidden = isFiltered;
-
-      updateSubrow();
 
       // publications
       $$('.res-pub', app).forEach(el => {
@@ -2314,30 +2321,24 @@ li { margin-bottom: .15em; }
       }
     });
 
-    // topic filter buttons (C1; C30: "More topics" toggle, sub-topic row)
+    // topic filter buttons (C1; C36: "More topics"/"Fewer topics" toggle, flat topics)
     app.addEventListener('click', (e) => {
-      // "More topics" toggle
+      // "More topics" / "Fewer topics" toggle
       const moreBtn = e.target.closest('[data-topic-more]');
       if (moreBtn) {
         const expanded = moreBtn.getAttribute('aria-expanded') === 'true';
         moreBtn.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+        moreBtn.textContent = expanded ? esc(moreTopicsLbl(hiddenTopics.length)) : esc(fewerTopicsLbl());
         $$('[data-topic]:not([data-topic=""])', app).forEach(b => {
-          if (b.dataset.topicMore) return; // skip the toggle button itself
-          const isMacroHidden = hiddenMacros.some(t => t.key === b.dataset.topic);
-          if (isMacroHidden) b.hidden = expanded;
+          if (b.dataset.topicMore) return;
+          const isHidden = hiddenTopics.some(t => t.key === b.dataset.topic);
+          if (isHidden) b.hidden = expanded;
         });
         return;
       }
       const btn = e.target.closest('[data-topic]');
       if (!btn || !btn.classList.contains('res-tag')) return;
-      const clicked = btn.dataset.topic || null;
-      // sub-topic: clicking it again (already active) resets to its parent macro
-      if (clicked && activeTopicKey === clicked) {
-        const t = taxonomy.find(x => x.key === clicked);
-        activeTopicKey = (t && t.parent) ? t.parent : null;
-      } else {
-        activeTopicKey = clicked;
-      }
+      activeTopicKey = btn.dataset.topic || null;
       $$('[data-topic]', app).forEach(b => {
         const active = b.dataset.topic === (activeTopicKey || '');
         b.classList.toggle('res-tag--active', active);

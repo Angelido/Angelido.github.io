@@ -3260,6 +3260,8 @@ html[data-theme="dark"]{
 }
 
 /* ---- filter bar ---- */
+/* C36: hidden buttons must stay hidden even when flex parent would override */
+.res-tags-row [hidden]{ display: none !important; }
 .res-filter-bar{
   display: flex;
   flex-wrap: wrap;
@@ -3269,9 +3271,11 @@ html[data-theme="dark"]{
 }
 .res-tags-row{
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: .4rem;
   flex: 1 1 auto;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .res-tag{
   display: inline-flex;
@@ -3476,29 +3480,7 @@ html[data-theme="dark"] .res-topic-chip{
   border-color: rgba(255,255,255,.16);
   background: rgba(255,255,255,.05);
 }
-/* C30: sub-topic chip (transparent bg, dashed border) */
-.res-topic-chip--sub{
-  font-size: .72rem;
-  padding: .12rem .42rem;
-  border-radius: 2px;
-  border: 1px dashed rgba(15,23,42,.22);
-  background: transparent;
-  color: var(--muted);
-  white-space: nowrap;
-}
-html[data-theme="dark"] .res-topic-chip--sub{
-  border-color: rgba(255,255,255,.22);
-}
-/* C30: second row of sub-topic filter buttons */
-.res-filter-subrow{
-  display: flex;
-  flex-wrap: wrap;
-  gap: .4rem;
-  margin-top: -.35rem;
-  margin-bottom: .6rem;
-  padding-left: .15rem;
-}
-.res-filter-subrow:empty{ display: none; }
+/* C36: .res-topic-chip--sub removed (flat topics, no sub-topic style) */
 .res-kw-chip{
   font-size: .72rem;
   padding: .12rem .42rem;
