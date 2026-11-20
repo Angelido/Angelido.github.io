@@ -1917,6 +1917,14 @@ li { margin-bottom: .15em; }
       } catch (e) { /* silent */ }
     };
 
+    // C30: render a topic chip (macro=filled, sub=dashed); must be before pubHtml/eventHtml/projHtml
+    const topicChipHtml = (key) => {
+      const t = taxonomy.find(x => x.key === key);
+      const lbl = t ? esc(t.short || t.label) : esc(key);
+      const isSub = t && t.parent !== null;
+      return `<span class="${isSub ? 'res-topic-chip--sub' : 'res-topic-chip'}">${lbl}</span>`;
+    };
+
     // pub HTML (C5: button kinds; C7: deduplicated meta)
     const pubHtml = (p, globalIdx) => {
       // meta row: year · venue · arXiv ID or publisher+pages (C7: deduplicated; pending: arXiv for preprints)
@@ -1974,14 +1982,6 @@ li { margin-bottom: .15em; }
         if (!isNaN(d)) return d.toLocaleDateString(isIt ? 'it-IT' : 'en-GB', { month: 'short', year: 'numeric' });
       }
       return item.date || item.dates || sd;
-    };
-
-    // C30: render a topic chip (macro=filled, sub=dashed)
-    const topicChipHtml = (key) => {
-      const t = taxonomy.find(x => x.key === key);
-      const lbl = t ? esc(t.short || t.label) : esc(key);
-      const isSub = t && t.parent !== null;
-      return `<span class="${isSub ? 'res-topic-chip--sub' : 'res-topic-chip'}">${lbl}</span>`;
     };
 
     // C21: unified event item HTML (talks + schools merged)
