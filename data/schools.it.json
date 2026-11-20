@@ -7,7 +7,7 @@
     "year": 2026,
     "dates": "28 giugno – 4 luglio 2026",
     "sortDate": "2026-06-28",
-    "location": "Lipari, Italy",
+    "location": "Lipari, Italia",
     "url": "https://complex26.liparischool.it/",
     "description": "Scuola estiva internazionale che esplora il ciclo di vita completo dei sistemi autonomi: addestramento di LLM, embedding, architetture di database vettoriali, retrieval-augmented generation (RAG) e orchestrazione multi-agente. Il programma prevede 24 ore di lezione, sessioni pomeridiane di esercitazione, presentazioni degli studenti ed esame scritto finale (crediti ECTS per dottorandi). Sede: Hotel Carasco, Porto delle Genti, Lipari.",
     "directors": [
@@ -45,13 +45,17 @@
       }
     ],
     "topics": [
-      "Large Language Models (LLMs)"
+      "Information retrieval",
+      "Neural language models",
+      "Agentic AI"
     ],
     "keywords": [
-      "Agentic AI",
+      "Large language models",
+      "Multi-agent systems",
       "RAG",
-      "Vector databases",
-      "Multi-agent systems"
-    ]
+      "Vector databases"
+    ],
+    "talkTopics": [],
+    "talkKeywords": []
   }
 ]

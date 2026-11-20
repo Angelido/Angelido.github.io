@@ -3,40 +3,95 @@
     "title": "Bentley–McIlroy Compression Algorithm",
     "description": "Un'implementazione in C++17 dell'algoritmo Bentley–McIlroy per la compressione lossless basata su sottostringhe ripetute lunghe.",
     "repo": "https://github.com/Angelido/bentley_mcilroy",
-    "topics": ["Lossless compression", "Algorithms on strings"],
-    "keywords": ["C++ implementation", "Repeated substrings"],
-    "languages": ["C++", "CMake"]
+    "topics": [
+      "Algorithms",
+      "Data structures",
+      "Lossless compression"
+    ],
+    "keywords": [
+      "Repeated substrings"
+    ],
+    "languages": [
+      "C++",
+      "CMake"
+    ],
+    "tools": []
   },
   {
     "title": "Parallel and Distributed Implementations",
     "description": "Implementazioni parallele e distribuite di algoritmi noti, tra cui MergeSort, Softmax e compressione dei dati tramite Miniz.",
     "repo": "https://github.com/Angelido/SPM",
-    "topics": ["Lossless compression"],
-    "keywords": ["Parallel computing", "Distributed algorithms", "MergeSort", "Miniz"],
-    "languages": ["C", "C++", "CMake", "MPI", "FastFlow"]
+    "topics": [
+      "Algorithms",
+      "Data structures",
+      "Lossless compression",
+      "High-performance computing"
+    ],
+    "keywords": [
+      "Distributed algorithms",
+      "MergeSort",
+      "Miniz",
+      "Parallel computing"
+    ],
+    "languages": [
+      "C",
+      "C++",
+      "CMake"
+    ],
+    "tools": [
+      "FastFlow",
+      "MPI"
+    ]
   },
   {
     "title": "Beamer Template Unipi",
     "description": "Un template in Beamer (LaTeX) per fare presentazioni, customizzato per l'Università di Pisa (non ufficiale!).",
     "repo": "https://github.com/Angelido/beamer-template-unipi",
-    "topics": [],
-    "keywords": ["LaTeX", "Beamer", "Template"],
-    "languages": ["LaTeX"]
+    "topics": [
+      "Academic tools"
+    ],
+    "keywords": [
+      "Beamer",
+      "Template"
+    ],
+    "languages": [
+      "LaTeX"
+    ],
+    "tools": []
   },
   {
     "title": "MiniHack Evolution",
     "description": "Addestramento di agenti evolutivi in ambienti NetHack tramite OpenAI Gym, utilizzando algoritmi genetici per apprendere strategie in un gridworld 15×15.",
     "repo": "https://github.com/yumetsuro/minihack-evolution",
-    "topics": [],
-    "keywords": ["Evolutionary algorithms", "Reinforcement learning"],
-    "languages": ["Python", "OpenAI Gym"]
+    "topics": [
+      "Machine learning"
+    ],
+    "keywords": [
+      "Evolutionary algorithms",
+      "Reinforcement learning"
+    ],
+    "languages": [
+      "Python"
+    ],
+    "tools": [
+      "OpenAI Gym"
+    ]
   },
   {
     "title": "Sentiment Analysis on Amazon Reviews",
     "description": "Classificazione automatica del sentiment tramite LLM e topic modeling per individuare temi negativi ricorrenti.",
     "repo": "https://github.com/Angelido/HLT-Sentiment-Analysis",
-    "topics": ["Large Language Models (LLMs)"],
-    "keywords": ["Sentiment analysis", "NLP", "Topic modeling"],
-    "languages": ["Python"]
+    "topics": [
+      "Neural language models"
+    ],
+    "keywords": [
+      "NLP",
+      "Sentiment analysis",
+      "Topic modeling"
+    ],
+    "languages": [
+      "Python"
+    ],
+    "tools": []
   }
 ]

@@ -1,8 +1,55 @@
 [
-  {"key": "Lossless compression",          "label": "Lossless compression",         "short": "Compression"},
-  {"key": "Text compression",              "label": "Text compression",             "short": "Text compr."},
-  {"key": "Algorithms on strings",         "label": "Algorithms on strings",        "short": "Str. algos"},
-  {"key": "Data structures",               "label": "Data structures",              "short": "Data struct."},
-  {"key": "Large Language Models (LLMs)",  "label": "Large Language Models (LLMs)", "short": "LLMs"},
-  {"key": "AI for medicine",               "label": "AI for medicine",              "short": "AI medicine"}
+  {
+    "key": "Algorithms",
+    "label": "Algorithms",
+    "short": "Algorithms"
+  },
+  {
+    "key": "Data structures",
+    "label": "Data structures",
+    "short": "Data structures"
+  },
+  {
+    "key": "Lossless compression",
+    "label": "Lossless compression",
+    "short": "Lossless compression",
+    "implies": [
+      "Algorithms"
+    ]
+  },
+  {
+    "key": "High-performance computing",
+    "label": "High-performance computing",
+    "short": "High-performance computing"
+  },
+  {
+    "key": "Information retrieval",
+    "label": "Information retrieval",
+    "short": "Information retrieval"
+  },
+  {
+    "key": "Neural language models",
+    "label": "Neural language models",
+    "short": "Neural language models"
+  },
+  {
+    "key": "Agentic AI",
+    "label": "Agentic AI",
+    "short": "Agentic AI"
+  },
+  {
+    "key": "Machine learning",
+    "label": "Machine learning",
+    "short": "Machine learning"
+  },
+  {
+    "key": "Medicine",
+    "label": "Medicine",
+    "short": "Medicine"
+  },
+  {
+    "key": "Academic tools",
+    "label": "Academic tools",
+    "short": "Academic tools"
+  }
 ]

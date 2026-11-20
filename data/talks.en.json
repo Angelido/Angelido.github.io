@@ -13,9 +13,8 @@
     "link": "https://sites.google.com/view/sequences2026/home",
     "poster": null,
     "topics": [
-      "Lossless compression",
-      "Text compression",
-      "Large Language Models (LLMs)"
+      "Algorithms",
+      "Data structures"
     ],
     "description": "Presents LLM-based compressors for source code that bound symbol-ranking predictions to the top-T ranks (T=1 or 63) and store out-of-threshold symbols as exceptions. Evaluated on 30 model variants spanning 19 base LLMs: up to 37% better compression ratio and 40% higher throughput than prior LLM-based compressors.",
     "slides": null,
@@ -23,6 +22,16 @@
       "Golnaz Badkobeh",
       "Gabriele Fici",
       "Simon J. Puglisi"
+    ],
+    "eventDescription": "Two-day workshop on symbolic sequences: string algorithms and data structures, computational biology, music information retrieval and combinatorics on words, plus application areas. Free to attend, with registration required.",
+    "talkTopics": [
+      "Lossless compression",
+      "Neural language models"
+    ],
+    "keywords": [],
+    "talkKeywords": [
+      "Large language models",
+      "Source code compression"
     ]
   },
   {
@@ -39,11 +48,24 @@
     "link": "https://www.santannapisa.it/it/evento/a3lab-inaugural-workshop-algorithms-ai-society",
     "poster": "assets/pdf/A3Lab_poster.pdf",
     "topics": [
+      "Algorithms",
+      "Data structures",
       "Lossless compression",
-      "Large Language Models (LLMs)"
+      "Machine learning",
+      "Medicine"
     ],
     "description": "Presented in Session III, Generative AI & Large Language Models. Workshop held on 21 January 2026 at 9:30, Aula 3, Main Campus, Scuola Superiore Sant'Anna, Pisa.",
     "slides": null,
-    "organizers": null
+    "organizers": null,
+    "eventDescription": "Inaugural workshop of A³Lab at Scuola Superiore Sant'Anna, opened by Paolo Ferragina. Fourteen talks in four sessions: compressed storage and indexing of big data; learning-augmented and privacy-preserving algorithms; generative AI and large language models; applications in economics, healthcare, law and society.",
+    "talkTopics": [
+      "Lossless compression",
+      "Neural language models"
+    ],
+    "keywords": [],
+    "talkKeywords": [
+      "Large language models",
+      "Source code compression"
+    ]
   }
 ]

@@ -13,9 +13,8 @@
     "link": "https://sites.google.com/view/sequences2026/home",
     "poster": null,
     "topics": [
-      "Lossless compression",
-      "Text compression",
-      "Large Language Models (LLMs)"
+      "Algorithms",
+      "Data structures"
     ],
     "description": "Presenta compressori basati su LLM per il codice sorgente che limitano le predizioni del symbol ranking ai primi T rank (T=1 o 63) e memorizzano come eccezioni i simboli fuori soglia. Valutati su 30 varianti di modello (19 LLM di base): fino al 37% di rapporto di compressione in più e throughput più alto del 40% rispetto ai compressori basati su LLM esistenti.",
     "slides": null,
@@ -23,6 +22,16 @@
       "Golnaz Badkobeh",
       "Gabriele Fici",
       "Simon J. Puglisi"
+    ],
+    "eventDescription": "Workshop di due giorni sulle sequenze simboliche: algoritmi e strutture dati per stringhe, biologia computazionale, music information retrieval e combinatoria delle parole, più le aree applicative. Partecipazione gratuita, con registrazione obbligatoria.",
+    "talkTopics": [
+      "Lossless compression",
+      "Neural language models"
+    ],
+    "keywords": [],
+    "talkKeywords": [
+      "Large language models",
+      "Source code compression"
     ]
   },
   {
@@ -39,11 +48,24 @@
     "link": "https://www.santannapisa.it/it/evento/a3lab-inaugural-workshop-algorithms-ai-society",
     "poster": "assets/pdf/A3Lab_poster.pdf",
     "topics": [
+      "Algorithms",
+      "Data structures",
       "Lossless compression",
-      "Large Language Models (LLMs)"
+      "Machine learning",
+      "Medicine"
     ],
     "description": "Presentato nella Sessione III, Generative AI & Large Language Models. Workshop del 21 gennaio 2026, ore 9:30, Aula 3, Main Campus, Scuola Superiore Sant'Anna, Pisa.",
     "slides": null,
-    "organizers": null
+    "organizers": null,
+    "eventDescription": "Workshop inaugurale di A³Lab alla Scuola Superiore Sant'Anna, aperto da Paolo Ferragina. Quattordici interventi in quattro sessioni: storage compresso e indicizzazione di big data; algoritmi learning-augmented e privacy-preserving; AI generativa e large language model; applicazioni in economia, sanità, diritto e società.",
+    "talkTopics": [
+      "Lossless compression",
+      "Neural language models"
+    ],
+    "keywords": [],
+    "talkKeywords": [
+      "Large language models",
+      "Source code compression"
+    ]
   }
 ]

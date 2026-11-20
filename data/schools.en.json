@@ -45,13 +45,17 @@
       }
     ],
     "topics": [
-      "Large Language Models (LLMs)"
+      "Information retrieval",
+      "Neural language models",
+      "Agentic AI"
     ],
     "keywords": [
-      "Agentic AI",
+      "Large language models",
+      "Multi-agent systems",
       "RAG",
-      "Vector databases",
-      "Multi-agent systems"
-    ]
+      "Vector databases"
+    ],
+    "talkTopics": [],
+    "talkKeywords": []
   }
 ]
