@@ -1631,7 +1631,7 @@ li { margin-bottom: .15em; }
       if (!s) return [];
       return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length > 1 && !STOP.has(t));
     };
-    const W = { title: 3, topics: 2, keywords: 2, abstract: 1, description: 1, authors: 1, venue: 1, event: 1, name: 1, talkTitle: 2, subtitle: 1 };
+    const W = { title: 3, topics: 2, keywords: 2, abstract: 1, description: 1, eventDescription: 1, authors: 1, venue: 1, event: 1, name: 1, talkTitle: 2, subtitle: 1, organizers: 1 };
     const idx = docs.map((d) => {
       const tf = new Map();
       Object.entries(W).forEach(([field, w]) => {
@@ -1694,15 +1694,15 @@ li { margin-bottom: .15em; }
     const pageTitle    = r.title        || (isIt ? 'Ricerca' : 'Research');
     const pageIntro    = r.intro        || '';
     const pubsLabel    = sec.publications    || (isIt ? 'Pubblicazioni' : 'Publications');
-    const talksLabel   = sec.talks    || (isIt ? 'Talk' : 'Talks');
-    const schoolsLabel = sec.schools  || (isIt ? 'Scuole e workshop' : 'Schools & workshops');
+    const eventsLabel  = sec.events  || (isIt ? 'Interventi ed eventi' : 'Talks & events');
     const softLabel    = sec.software || 'Software';
     const slidesLbl       = r.slides        || 'Slides';
-    const eventDetailLbl  = r.eventLabel    || (isIt ? 'Evento' : 'Event');
     const instLbl         = r.institution   || (isIt ? 'Istituzione' : 'Institution');
     const locationLbl2    = r.locationLabel || (isIt ? 'Luogo' : 'Location');
     const dateLbl2        = r.dateLabel     || (isIt ? 'Data' : 'Date');
-    const roleLbl2        = r.roleLabel     || (isIt ? 'Ruolo' : 'Role');
+    const aboutEventLbl   = r.aboutEvent    || (isIt ? "L'evento" : 'About the event');
+    const myTalkLbl       = r.myTalk        || (isIt ? 'Il mio intervento' : 'My talk');
+    const orgLbl          = isIt ? 'Organizzatori' : 'Organizers';
     const showAllLbl = (n) => isIt ? `Mostra tutti (${n})` : `Show all ${n}`;
     const showFewLbl  = isIt ? 'Mostra meno' : 'Show fewer';
     const filterAll    = r.filterAll     || (isIt ? 'Tutti' : 'All');
@@ -1720,8 +1720,8 @@ li { margin-bottom: .15em; }
     const posterLbl    = r.poster        || (isIt ? 'Locandina' : 'Poster');
     const typeLabels   = r.typeLabels    || { pub: 'Paper', talk: 'Talk', school: isIt ? 'Scuola' : 'School', project: 'Software' };
     const slabels      = isIt
-      ? { directors: 'Direttori', speakers: 'Speaker Principali', guests: 'Ospiti' }
-      : { directors: 'Directors', speakers: 'Main Speakers',      guests: 'Guests' };
+      ? { directors: 'Direttori', speakers: 'Docenti', guests: 'Ospiti' }
+      : { directors: 'Directors', speakers: 'Instructors', guests: 'Guests' };
 
     // helpers
     const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -1780,10 +1780,39 @@ li { margin-bottom: .15em; }
       return '';
     };
 
-    // separate talks and schools, sort desc by sortDate (C14)
-    const talkItems = talks.map(t => ({ ...t, _kind: 'talk' }))
-      .sort((a, b) => (b.sortDate || '').localeCompare(a.sortDate || ''));
-    const schoolItems = schools.map(s => ({ ...s, _kind: 'school' }))
+    // keep raw items for BM25 indexing and topic counting
+    const talkItems   = talks.map(t => ({ ...t, _kind: 'talk' }));
+    const schoolItems = schools.map(s => ({ ...s, _kind: 'school' }));
+
+    // C21: normalize to unified event format and merge
+    const toEvent = (item) => {
+      if (item._kind === 'talk') {
+        return {
+          _srcKind: 'talk', sortDate: item.sortDate,
+          name: item.event, type: item.type, role: item.role,
+          institution: item.institution,
+          location: [item.city, item.country].filter(Boolean).join(', '),
+          date: item.date, dates: null,
+          talk: item.talkTitle ? { title: item.talkTitle, subtitle: item.subtitle,
+            description: item.description, poster: item.poster, slides: item.slides } : null,
+          about: item.eventDescription || null,
+          organizers: Array.isArray(item.organizers) && item.organizers.length ? item.organizers : null,
+          directors: null, speakers: null, guests: null,
+          url: item.link, topics: item.topics || [],
+        };
+      }
+      return {
+        _srcKind: 'school', sortDate: item.sortDate,
+        name: item.name, type: item.type, role: item.role,
+        institution: null, location: item.location,
+        date: null, dates: item.dates,
+        talk: null, about: item.description || null, organizers: null,
+        directors: item.directors || null, speakers: item.speakers || null, guests: item.guests || null,
+        url: item.url, topics: item.topics || [],
+      };
+    };
+    const eventItems = [...talkItems, ...schoolItems]
+      .map(toEvent)
       .sort((a, b) => (b.sortDate || '').localeCompare(a.sortDate || ''));
 
     // topic counts
@@ -1895,11 +1924,11 @@ li { margin-bottom: .15em; }
       return `<li class="res-pub" data-pub-idx="${globalIdx}" data-topics='${JSON.stringify(p.topics||[])}'>
         ${metaParts ? `<div class="pub-meta res-pub-meta-line">${esc(metaParts)}</div>` : ''}
         ${reviewBadge(p.status)}
-        <h3 class="res-pub-title">${esc(p.title)}</h3>
+        <h3 class="res-pub-title" lang="en">${esc(p.title)}</h3>
         <div class="res-pub-authors pub-meta">${formatAuthors(p.authors)}</div>
         ${(topicChips||kwChips) ? `<div class="res-pub-tags">${topicChips}${kwChips}</div>` : ''}
         <div class="res-pub-buttons">${linkBtns}${citeMenu}${absBtn}</div>
-        ${p.abstract ? `<div class="res-pub-abstract" hidden><p>${esc(p.abstract)}</p></div>` : ''}
+        ${p.abstract ? `<div class="res-pub-abstract" hidden lang="en"><p>${esc(p.abstract)}</p></div>` : ''}
         <div class="res-cite-feedback" aria-live="polite" aria-atomic="true"></div>
       </li>`;
     };
@@ -1922,84 +1951,63 @@ li { margin-bottom: .15em; }
       return item.date || item.dates || sd;
     };
 
-    // talk item HTML (C14: talkTitle prominent; row-click handled by delegation below)
-    const talkHtml = (item, idx) => {
-      const tTitle  = item.talkTitle || item.event || '';
-      const badge   = esc(item.type || 'Talk');
-      const metaLine = [item.event, [item.city, item.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
-      const dateStr = shortDate(item);
-      const tArr    = item.topics || [];
-      const tChips  = tArr.map(t => `<span class="res-topic-chip">${esc(t)}</span>`).join('');
+    // C21: unified event item HTML (talks + schools merged)
+    const eventHtml = (ev, idx) => {
+      const dateStr  = shortDate(ev);
+      const tArr     = ev.topics || [];
+      const tChips   = tArr.map(t => `<span class="res-topic-chip">${esc(t)}</span>`).join('');
+      const typeTag  = ev.type ? `<span class="res-ts-badge">${esc(ev.type)}</span>` : '';
+      const roleTag  = ev.role ? `<span class="res-ts-role-badge">${esc(ev.role)}</span>` : '';
+      const talkSubRow = ev.talk
+        ? `<div class="res-ts-talk-row"><span class="res-ts-talk-label">Talk:</span><span class="res-ts-talk-title" lang="en">${esc(ev.talk.title)}</span></div>` : '';
 
-      const expandedHtml = `
-        ${item.subtitle    ? `<p class="pub-meta"><em>${esc(item.subtitle)}</em></p>` : ''}
-        ${item.description ? `<p class="pub-meta">${esc(item.description)}</p>` : ''}
-        <div class="pub-meta"><strong>${esc(eventDetailLbl)}:</strong> ${esc(item.event || '')}</div>
-        ${item.institution ? `<div class="pub-meta"><strong>${esc(instLbl)}:</strong> ${esc(item.institution)}</div>` : ''}
-        ${(item.city||item.country) ? `<div class="pub-meta"><strong>${esc(locationLbl2)}:</strong> ${esc([item.city,item.country].filter(Boolean).join(', '))}</div>` : ''}
-        ${item.date ? `<div class="pub-meta"><strong>${esc(dateLbl2)}:</strong> ${esc(item.date)}</div>` : ''}
-        ${item.role ? `<div class="pub-meta"><strong>${esc(roleLbl2)}:</strong> ${esc(item.role)}</div>` : ''}
-        ${Array.isArray(item.organizers) && item.organizers.length ? `<div class="pub-meta"><strong>${isIt ? 'Organizzatori' : 'Organizers'}:</strong> ${item.organizers.map(o => esc(o)).join(' · ')}</div>` : ''}
-        ${tChips ? `<div class="res-proj-tags">${tChips}</div>` : ''}
-        ${(item.link||item.poster||item.slides) ? `<div class="res-ts-actions">
-          ${item.link   ? `<a class="res-btn res-btn--event" href="${escAttr(item.link)}"   target="_blank" rel="noopener">${esc(eventLbl)}</a>` : ''}
-          ${item.poster ? `<a class="res-btn res-btn--event" href="${escAttr(item.poster)}" target="_blank" rel="noopener">${esc(posterLbl)}</a>` : ''}
-          ${item.slides ? `<a class="res-btn res-btn--doc"   href="${escAttr(item.slides)}" target="_blank" rel="noopener">${esc(slidesLbl)}</a>` : ''}
-        </div>` : ''}`;
+      // "About the event" block
+      const aboutBlock = `
+        <div class="res-ev-block-hd">${esc(aboutEventLbl)}</div>
+        ${ev.about ? `<p class="pub-meta">${esc(ev.about)}</p>` : ''}
+        ${ev.institution ? `<div class="pub-meta"><strong>${esc(instLbl)}:</strong> ${esc(ev.institution)}</div>` : ''}
+        ${ev.location ? `<div class="pub-meta"><strong>${esc(locationLbl2)}:</strong> ${esc(ev.location)}</div>` : ''}
+        ${(ev.date||ev.dates) ? `<div class="pub-meta"><strong>${esc(dateLbl2)}:</strong> ${esc(ev.date||ev.dates)}</div>` : ''}
+        ${ev.organizers ? `<div class="pub-meta"><strong>${esc(orgLbl)}:</strong> ${ev.organizers.map(o => esc(o)).join(' · ')}</div>` : ''}
+        ${peopleRow(slabels.directors, ev.directors)}
+        ${peopleRow(slabels.speakers,  ev.speakers)}
+        ${peopleRow(slabels.guests,    ev.guests)}
+        ${ev.url ? `<div class="res-ts-actions"><a class="res-btn res-btn--event" href="${escAttr(ev.url)}" target="_blank" rel="noopener">${esc(ev._srcKind === 'school' ? schoolPgLbl : eventLbl)}</a></div>` : ''}`;
 
-      return `<li class="res-ts-item" data-talk-idx="${idx}" data-topics='${JSON.stringify(tArr)}'>
+      // "My talk" block (only if talk exists)
+      const myTalkBlock = ev.talk ? `
+        <div class="res-ev-block-hd">${esc(myTalkLbl)}</div>
+        <div class="res-ts-talktitle" lang="en">${esc(ev.talk.title)}</div>
+        ${ev.talk.subtitle ? `<p class="pub-meta"><em>${esc(ev.talk.subtitle)}</em></p>` : ''}
+        ${ev.talk.description ? `<p class="pub-meta">${esc(ev.talk.description)}</p>` : ''}
+        ${(ev.talk.poster||ev.talk.slides) ? `<div class="res-ts-actions">
+          ${ev.talk.poster ? `<a class="res-btn res-btn--event" href="${escAttr(ev.talk.poster)}" target="_blank" rel="noopener">${esc(posterLbl)}</a>` : ''}
+          ${ev.talk.slides ? `<a class="res-btn res-btn--doc"   href="${escAttr(ev.talk.slides)}" target="_blank" rel="noopener">${esc(slidesLbl)}</a>` : ''}
+        </div>` : ''}` : '';
+
+      const expandedHtml = `${aboutBlock}${myTalkBlock}
+        ${tChips ? `<div class="res-proj-tags" style="margin-top:.5rem">${tChips}</div>` : ''}`;
+
+      return `<li class="res-ts-item" data-event-idx="${idx}" data-topics='${JSON.stringify(tArr)}'>
         <div class="res-ts-row">
           <span class="res-ts-date">${esc(dateStr)}</span>
           <div class="res-ts-main">
             <div class="res-ts-title-row">
-              <span class="res-ts-name">${esc(tTitle)}</span>
-              <span class="res-ts-badge">${badge}</span>
+              <span class="res-ts-name">${esc(ev.name)}</span>
+              ${typeTag}${roleTag}
             </div>
-            ${metaLine ? `<span class="res-ts-loc">${esc(metaLine)}</span>` : ''}
+            ${talkSubRow}
+            ${ev.location ? `<span class="res-ts-loc">${esc(ev.location)}</span>` : ''}
           </div>
-          <button class="res-expand-btn" aria-expanded="false" aria-controls="talk-${idx}" type="button">
+          <button class="res-expand-btn" aria-expanded="false" aria-controls="event-${idx}" type="button">
             <svg viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
         </div>
-        <div id="talk-${idx}" class="res-ts-expanded" hidden>${expandedHtml}</div>
+        <div id="event-${idx}" class="res-ts-expanded" hidden>${expandedHtml}</div>
       </li>`;
     };
 
-    // school item HTML (C14: separate section)
-    const schoolHtml = (item, idx) => {
-      const name    = item.name || '';
-      const dateStr = shortDate(item);
-      const tArr    = item.topics || [];
-      const tChips  = tArr.map(t => `<span class="res-topic-chip">${esc(t)}</span>`).join('');
-      const metaLine = [item.location, item.type, item.role].filter(Boolean).join(' · ');
-
-      const expandedHtml = `
-        ${item.subtitle    ? `<p class="pub-meta"><em>${esc(item.subtitle)}</em></p>` : ''}
-        ${item.description ? `<p class="pub-meta">${esc(item.description)}</p>` : ''}
-        ${peopleRow(slabels.directors, item.directors)}
-        ${peopleRow(slabels.speakers,  item.speakers)}
-        ${peopleRow(slabels.guests,    item.guests)}
-        ${tChips ? `<div class="res-proj-tags">${tChips}</div>` : ''}
-        ${item.url ? `<div class="res-ts-actions"><a class="res-btn res-btn--event" href="${escAttr(item.url)}" target="_blank" rel="noopener">${esc(schoolPgLbl)}</a></div>` : ''}`;
-
-      return `<li class="res-ts-item" data-school-idx="${idx}" data-topics='${JSON.stringify(tArr)}'>
-        <div class="res-ts-row">
-          <span class="res-ts-date">${esc(dateStr)}</span>
-          <div class="res-ts-main">
-            <div class="res-ts-title-row">
-              <span class="res-ts-name">${esc(name)}</span>
-            </div>
-            ${metaLine ? `<span class="res-ts-loc">${esc(metaLine)}</span>` : ''}
-          </div>
-          <button class="res-expand-btn" aria-expanded="false" aria-controls="school-${idx}" type="button">
-            <svg viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-        </div>
-        <div id="school-${idx}" class="res-ts-expanded" hidden>${expandedHtml}</div>
-      </li>`;
-    };
-
-    // software: unified expandable row (C2; C15: lang chips + first-3 hidden)
+    // software (C2/C15/C19: no date column, lang chips in closed row)
     const langKeyMap = { 'c++':'cpp', 'c':'c', 'cmake':'cmake', 'python':'python', 'latex':'latex', 'rust':'rust', 'java':'java' };
     const projHtml = (p, idx) => {
       const tChips   = (p.topics||[]).map(t => `<span class="res-topic-chip">${esc(t)}</span>`).join('');
@@ -2007,18 +2015,17 @@ li { margin-bottom: .15em; }
         const dk = langKeyMap[l.toLowerCase()] || '';
         return `<span class="res-lang-chip"${dk ? ` data-lang="${dk}"` : ''}>${esc(l)}</span>`;
       }).join('');
-      const mainLang = esc((p.languages||[])[0] || '');
       const expandedHtml = `
         ${p.description ? `<p class="pub-meta">${esc(p.description)}</p>` : ''}
         ${(tChips||lChips) ? `<div class="res-proj-tags">${tChips}${lChips}</div>` : ''}
         ${p.repo ? `<div class="res-ts-actions"><a class="res-btn res-btn--code" href="${escAttr(p.repo)}" target="_blank" rel="noopener">GitHub</a></div>` : ''}`;
       return `<li class="res-ts-item res-proj-item" data-proj-idx="${idx}" data-topics='${JSON.stringify(p.topics||[])}'${idx >= 3 ? ' hidden' : ''}>
         <div class="res-ts-row">
-          <span class="res-ts-date">${mainLang}</span>
           <div class="res-ts-main">
             <div class="res-ts-title-row">
               <span class="res-ts-name">${esc(p.title)}</span>
             </div>
+            ${lChips ? `<div class="res-proj-langs">${lChips}</div>` : ''}
           </div>
           <button class="res-expand-btn" aria-expanded="false" aria-controls="proj-${idx}" type="button">
             <svg viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -2039,12 +2046,11 @@ li { margin-bottom: .15em; }
         </div>
       </div>` : '';
 
-    // sub-nav (C1: scroll-spy; C14: 4 sections with counts)
+    // sub-nav (C21: 3 sections; C17: counts updated by scroll-spy)
     const subNavHtml = `
       <nav class="res-subnav" aria-label="${esc(isIt ? 'Sezioni ricerca' : 'Research sections')}">
         <a class="res-subnav-link res-subnav-link--active" data-section="res-pubs" href="#res-pubs">${esc(pubsLabel)}<span class="res-subnav-count"> (${pubs.length})</span></a>
-        <a class="res-subnav-link" data-section="res-talks" href="#res-talks">${esc(talksLabel)}<span class="res-subnav-count"> (${talkItems.length})</span></a>
-        <a class="res-subnav-link" data-section="res-schools" href="#res-schools">${esc(schoolsLabel)}<span class="res-subnav-count"> (${schoolItems.length})</span></a>
+        <a class="res-subnav-link" data-section="res-events" href="#res-events">${esc(eventsLabel)}<span class="res-subnav-count"> (${eventItems.length})</span></a>
         <a class="res-subnav-link" data-section="res-software" href="#res-software">${esc(softLabel)}<span class="res-subnav-count"> (${projects.length})</span></a>
       </nav>`;
 
@@ -2072,20 +2078,12 @@ li { margin-bottom: .15em; }
           <p class="res-no-results" id="resPubNoRes" hidden>${esc(noResults)}</p>
         </section>
 
-        <section id="res-talks" class="res-section">
-          <h2>${esc(talksLabel)}</h2>
-          <ul class="res-ts-list" id="resTalksList">
-            ${talkItems.map((item, i) => talkHtml(item, i)).join('')}
+        <section id="res-events" class="res-section">
+          <h2>${esc(eventsLabel)}</h2>
+          <ul class="res-ts-list" id="resEventsList">
+            ${eventItems.map((ev, i) => eventHtml(ev, i)).join('')}
           </ul>
-          <p class="res-no-results" id="resTalksNoRes" hidden>${esc(noResults)}</p>
-        </section>
-
-        <section id="res-schools" class="res-section">
-          <h2>${esc(schoolsLabel)}</h2>
-          <ul class="res-ts-list" id="resSchoolsList">
-            ${schoolItems.map((item, i) => schoolHtml(item, i)).join('')}
-          </ul>
-          <p class="res-no-results" id="resSchoolsNoRes" hidden>${esc(noResults)}</p>
+          <p class="res-no-results" id="resEventsNoRes" hidden>${esc(noResults)}</p>
         </section>
 
         <section id="res-software" class="res-section">
@@ -2111,7 +2109,7 @@ li { margin-bottom: .15em; }
     let searchQuery    = '';
     let activeTopicKey = null; // null = all
 
-    // topic filter apply (C1; C14: separate talks/schools; C15: show/hide beyond 3)
+    // topic filter apply (C21: 3 sections; C15: software show/hide)
     const applyTopicFilter = () => {
       const isFiltered = !!activeTopicKey;
       const st = $('#resSoftToggle', app);
@@ -2128,15 +2126,8 @@ li { margin-bottom: .15em; }
       });
       const visP = $$('.res-pub', app).filter(el => el.style.display !== 'none').length;
 
-      // talks
-      const visTalks = $$('#resTalksList .res-ts-item', app).filter(el => {
-        const show = !isFiltered || (JSON.parse(el.dataset.topics||'[]')).includes(activeTopicKey);
-        el.style.display = show ? '' : 'none';
-        return show;
-      }).length;
-
-      // schools
-      const visSchools = $$('#resSchoolsList .res-ts-item', app).filter(el => {
+      // events (C21: merged talks + schools)
+      const visEv = $$('#resEventsList .res-ts-item', app).filter(el => {
         const show = !isFiltered || (JSON.parse(el.dataset.topics||'[]')).includes(activeTopicKey);
         el.style.display = show ? '' : 'none';
         return show;
@@ -2157,17 +2148,17 @@ li { margin-bottom: .15em; }
         }
       });
 
-      const noResP   = $('#resPubNoRes', app);     if (noResP)   noResP.hidden   = visP > 0;
-      const noResT   = $('#resTalksNoRes', app);   if (noResT)   noResT.hidden   = visTalks > 0;
-      const noResSc  = $('#resSchoolsNoRes', app); if (noResSc)  noResSc.hidden  = visSchools > 0;
-      const noResS   = $('#resSoftNoRes', app);    if (noResS)   noResS.hidden   = visSoft > 0;
+      const noResP  = $('#resPubNoRes', app);    if (noResP)  noResP.hidden  = visP > 0;
+      const noResEv = $('#resEventsNoRes', app); if (noResEv) noResEv.hidden = visEv > 0;
+      const noResS  = $('#resSoftNoRes', app);   if (noResS)  noResS.hidden  = visSoft > 0;
 
       // update sub-nav counts
-      const counts = { 'res-pubs': visP, 'res-talks': visTalks, 'res-schools': visSchools, 'res-software': visSoft };
+      const counts = { 'res-pubs': visP, 'res-events': visEv, 'res-software': visSoft };
       $$('.res-subnav-link', app).forEach(l => {
         const sc = l.querySelector('.res-subnav-count');
         if (sc) sc.textContent = ` (${counts[l.dataset.section] ?? ''})`;
       });
+      updateSpyActive();
     };
 
     // search apply (C6; C9: also hide sub-nav and soft toggle in search mode)
@@ -2179,7 +2170,7 @@ li { margin-bottom: .15em; }
       if (subNav) subNav.hidden = isSearch;
       const st = $('#resSoftToggle', app);
       if (st) st.hidden = isSearch;
-      $$('#res-pubs, #res-talks, #res-schools, #res-software', app).forEach(s => { s.hidden = isSearch; });
+      $$('#res-pubs, #res-events, #res-software', app).forEach(s => { s.hidden = isSearch; });
       const sv = $('#resSearchView', app);
       sv.hidden = !isSearch;
 
@@ -2255,34 +2246,59 @@ li { margin-bottom: .15em; }
       applyTopicFilter();
     }, { signal });
 
-    // sub-nav links (C1: fix <base href="/">)
+    // C17: scroll-spy via rAF (replaces IntersectionObserver; C21: 3 sections)
+    const spySections = ['res-pubs','res-events','res-software'].map(id => document.getElementById(id)).filter(Boolean);
+    const updateSpyActive = () => {
+      const topbarEl  = document.querySelector('.topbar');
+      const subnavEl  = app.querySelector('.res-subnav');
+      const tbH = topbarEl ? topbarEl.getBoundingClientRect().height : 72;
+      const snH = subnavEl ? subnavEl.getBoundingClientRect().height : 48;
+      const offset = tbH + snH + 24;
+      const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      let activeSec = spySections[0];
+      if (atBottom) {
+        activeSec = spySections[spySections.length - 1];
+      } else {
+        for (const s of spySections) {
+          if (s.getBoundingClientRect().top <= offset) activeSec = s;
+        }
+      }
+      if (!activeSec) return;
+      $$('.res-subnav-link', app).forEach(l => l.classList.toggle('res-subnav-link--active', l.dataset.section === activeSec.id));
+    };
+    let spyRaf = null;
+    const spyScrollHandler = () => {
+      if (spyRaf) return;
+      spyRaf = requestAnimationFrame(() => { spyRaf = null; updateSpyActive(); });
+    };
+    window.addEventListener('scroll', spyScrollHandler, { signal, passive: true });
+    updateSpyActive();
+
+    // C22: set subnav top to actual topbar height
+    requestAnimationFrame(() => {
+      const topbarEl2 = document.querySelector('.topbar');
+      const subnavEl2 = app.querySelector('.res-subnav');
+      if (topbarEl2 && subnavEl2) {
+        const h = topbarEl2.getBoundingClientRect().height;
+        subnavEl2.style.top = `${h}px`;
+      }
+    });
+
+    // C21: redirect legacy anchors #res-talks / #res-schools → #res-events
+    if (window.location.hash === '#res-talks' || window.location.hash === '#res-schools') {
+      requestAnimationFrame(() => document.getElementById('res-events')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
+
+    // sub-nav links (C1: fix <base href="/">; C17: update spy after scroll)
     app.addEventListener('click', (e) => {
       const link = e.target.closest('.res-subnav-link');
       if (!link) return;
       e.preventDefault();
-      document.getElementById(link.dataset.section)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const target = document.getElementById(link.dataset.section);
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setTimeout(updateSpyActive, 500);
     }, { signal });
-
-    // IntersectionObserver for scroll-spy (C1; C14: 4 sections)
-    const spySections = ['res-pubs','res-talks','res-schools','res-software'].map(id => document.getElementById(id)).filter(Boolean);
-    const spyObs = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (!entry.isIntersecting) return;
-        const id = entry.target.id;
-        $$('.res-subnav-link', app).forEach(l => l.classList.toggle('res-subnav-link--active', l.dataset.section === id));
-      });
-    }, { threshold: 0.15, rootMargin: '-72px 0px -50% 0px' });
-    spySections.forEach(s => spyObs.observe(s));
-
-    // C9: activate last sub-nav item when scrolled to bottom of page
-    const spyScrollHandler = () => {
-      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
-        const last = spySections[spySections.length - 1];
-        if (last) $$('.res-subnav-link', app).forEach(l =>
-          l.classList.toggle('res-subnav-link--active', l.dataset.section === last.id));
-      }
-    };
-    window.addEventListener('scroll', spyScrollHandler, { signal, passive: true });
 
     // make entire .res-ts-row clickable (C14)
     app.addEventListener('click', (e) => {
@@ -2413,10 +2429,9 @@ li { margin-bottom: .15em; }
       }
     }, { signal });
 
-    // register cleanup
+    // register cleanup (C17: removed spyObs.disconnect — no longer using IntersectionObserver)
     app._resCleanup = () => {
       document.removeEventListener('keydown', keyHandler);
-      spyObs.disconnect();
       ac.abort();
       app._resCleanup = null;
     };

@@ -3330,7 +3330,7 @@ html[data-theme="dark"] .res-tag:hover{
 .res-subnav{
   position: sticky;
   top: var(--topbar-h, 72px);
-  z-index: 10;
+  z-index: 50;
   background: var(--bg);
   display: flex;
   gap: 0;
@@ -3623,16 +3623,17 @@ html[data-theme="dark"] .res-cite-item:hover, html[data-theme="dark"] .res-cite-
   margin-top: .15rem;
 }
 
-/* abstract panel */
+/* abstract panel (C19: no border-left, full border) */
 .res-pub-abstract{
   margin-top: .6rem;
-  padding: .7rem .9rem;
-  border-left: 2px solid var(--brand);
-  background: rgba(28,20,16,.03);
-  border-radius: 0 6px 6px 0;
-  font-size: .88rem;
+  padding: .9rem 1.1rem;
+  border: 1px solid var(--card-border);
+  background: rgba(15,23,42,.03);
+  border-radius: 6px;
+  font-size: .92rem;
   color: var(--text);
-  line-height: 1.6;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
 }
 html[data-theme="dark"] .res-pub-abstract{
   background: rgba(255,255,255,.04);
@@ -3717,14 +3718,34 @@ html[data-theme="dark"] .res-pub-abstract{
   font-weight: 600;
   color: var(--text);
 }
+/* C19: type tags and role tags — grey like topic chips */
 .res-ts-badge{
   font-size: .68rem;
+  letter-spacing: .04em;
+  text-transform: uppercase;
   padding: .08rem .4rem;
-  border-radius: 3px;
-  background: var(--btn-doc-bg);
-  color: var(--btn-doc-text);
-  border: 1px solid var(--btn-doc-border);
+  border-radius: 2px;
+  background: rgba(15,23,42,.05);
+  color: var(--muted);
+  border: 1px solid rgba(15,23,42,.16);
   white-space: nowrap;
+}
+html[data-theme="dark"] .res-ts-badge{
+  background: rgba(255,255,255,.05);
+  border-color: rgba(255,255,255,.16);
+}
+.res-ts-role-badge{
+  font-size: .68rem;
+  padding: .08rem .4rem;
+  border-radius: 2px;
+  background: rgba(15,23,42,.05);
+  color: var(--muted);
+  border: 1px solid rgba(15,23,42,.16);
+  white-space: nowrap;
+}
+html[data-theme="dark"] .res-ts-role-badge{
+  background: rgba(255,255,255,.05);
+  border-color: rgba(255,255,255,.16);
 }
 .res-ts-loc{
   font-size: .88rem;
@@ -3744,25 +3765,52 @@ html[data-theme="dark"] .res-pub-abstract{
   margin: .3rem 0;
 }
 
-/* software show/hide toggle (C15) */
+/* software show/hide toggle — plum like .res-btn--action (C19) */
 .res-soft-toggle{
   display: block;
   margin: .6rem 0 0;
-  background: none;
-  border: 1px solid var(--card-border);
-  color: var(--muted);
+  background: var(--btn-act-bg);
+  border: 1px solid var(--btn-act-border);
+  color: var(--btn-act-text);
   font-size: .82rem;
   padding: .3rem .8rem;
   border-radius: 6px;
   cursor: pointer;
-  transition: border-color .12s, color .12s;
+  transition: background .12s, border-color .12s, color .12s;
 }
 .res-soft-toggle:hover{
-  border-color: var(--muted);
-  color: var(--text);
+  background: var(--btn-act-hover);
+  border-color: var(--btn-act-hover);
+  color: #fff;
 }
+html[data-theme="dark"] .res-soft-toggle:hover{ color: #1a1320; }
 /* ensure hidden always wins over display:flex on list items (C15) */
 .res-ts-item[hidden]{ display: none !important; }
+
+/* C19: project closed row — no date column */
+.res-proj-item .res-ts-row{ grid-template-columns: 1fr 28px; }
+.res-proj-langs{ display:flex; flex-wrap:wrap; gap:.3rem; margin-top:.25rem; }
+
+/* C21: "Talk: title" sub-row in event closed row */
+.res-ts-talk-row{
+  display: flex;
+  align-items: baseline;
+  gap: .3rem;
+  margin-top: .15rem;
+  font-size: .9rem;
+}
+.res-ts-talk-label{ color: var(--muted); flex-shrink: 0; }
+.res-ts-talk-title{ color: var(--text); }
+
+/* C21: expanded event section headers */
+.res-ev-block-hd{
+  font-size: .72rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--muted);
+  margin: .9rem 0 .35rem;
+}
+.res-ev-block-hd:first-child{ margin-top: .3rem; }
 
 /* search results overlay */
 .res-search-view{ margin-top: 0; }
@@ -3792,10 +3840,6 @@ html[data-theme="dark"] .res-pub-abstract{
   color: var(--text);
 }
 
-/* C9: last section gets min-height so sub-nav can scroll to it */
-#res-software{
-  min-height: calc(100dvh - var(--topbar-h, 72px) - 120px);
-}
 
 /* mobile tweaks */
 @media (max-width: 600px) {
