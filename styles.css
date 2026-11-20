@@ -3172,10 +3172,10 @@ html[data-theme="dark"] #academic-map {
   --btn-code-text:        #25655a;
   --btn-code-hover:       #25655a;
   --btn-code-hover-text:  #fff;
-  --btn-event-bg:          rgba(138,106,31,.08);
-  --btn-event-border:      rgba(138,106,31,.40);
-  --btn-event-text:        #6e5214;
-  --btn-event-hover:       #8a6a1f;
+  --btn-event-bg:          rgba(47,95,143,.08);
+  --btn-event-border:      rgba(47,95,143,.40);
+  --btn-event-text:        #2f5f8f;
+  --btn-event-hover:       #2f5f8f;
   --btn-event-hover-text:  #fff;
   /* action (Cite + Abstract): plum */
   --btn-act-bg:          rgba(107,74,122,.08);
@@ -3216,10 +3216,10 @@ html[data-theme="dark"]{
   --btn-code-text:        #9dbfb0;
   --btn-code-hover:       #9dbfb0;
   --btn-code-hover-text:  #1b1a18;
-  --btn-event-bg:          rgba(217,180,90,.10);
-  --btn-event-border:      rgba(217,180,90,.40);
-  --btn-event-text:        #d9b45a;
-  --btn-event-hover:       #d9b45a;
+  --btn-event-bg:          rgba(143,182,224,.10);
+  --btn-event-border:      rgba(143,182,224,.40);
+  --btn-event-text:        #8fb6e0;
+  --btn-event-hover:       #8fb6e0;
   --btn-event-hover-text:  #1b1a18;
   /* action (Cite + Abstract): plum dark */
   --btn-act-bg:          rgba(196,165,209,.10);
@@ -3801,6 +3801,14 @@ html[data-theme="dark"] .res-ts-role-badge:not([data-role]){
   flex-wrap: wrap;
   gap: .3rem;
   margin: .3rem 0;
+}
+/* C37: two separate rows in expanded software */
+.res-proj-row{
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  align-items: center;
+  margin-top: .4rem;
 }
 
 /* software show/hide toggle — plum like .res-btn--action (C19) */

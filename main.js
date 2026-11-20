@@ -2085,11 +2085,18 @@ li { margin-bottom: .15em; }
       }).join('');
       const toolChips = [...(p.tools||[])].sort((a, b) => a.localeCompare(b, undefined, {sensitivity:'base'}))
         .map(t => `<span class="res-tool-chip">${esc(t)}</span>`).join('');
+      // C37: two separate rows — row1: topics+sep+keywords; row2: languages+tools
+      const row1 = (tChips || pKwChips)
+        ? `<div class="res-proj-row">${tChips}${sepProj}${pKwChips}</div>` : '';
+      const row2 = (lChips || toolChips)
+        ? `<div class="res-proj-row">${lChips}${toolChips}</div>` : '';
       const expandedHtml = `
         ${p.description ? `<p class="pub-meta">${esc(p.description)}</p>` : ''}
-        ${(tChips||pKwChips||lChips||toolChips) ? `<div class="res-proj-tags">${tChips}${sepProj}${pKwChips}${lChips}${toolChips}</div>` : ''}
+        ${row1}${row2}
         ${p.repo ? `<div class="res-ts-actions"><a class="res-btn res-btn--code" href="${escAttr(p.repo)}" target="_blank" rel="noopener">GitHub</a></div>` : ''}`;
-      const closedChips = lChips || toolChips ? `<div class="res-proj-langs">${lChips}${toolChips}</div>` : '';
+      // C37: closed row shows languages+tools; hidden when expanded (avoid duplication)
+      const closedChips = (lChips || toolChips)
+        ? `<div class="res-proj-langs" data-closed-langs="1">${lChips}${toolChips}</div>` : '';
       return `<li class="res-ts-item res-proj-item" data-proj-idx="${idx}" data-topics='${JSON.stringify(p.topics||[])}'${idx >= 3 ? ' hidden' : ''}>
         <div class="res-ts-row">
           <div class="res-ts-main">
@@ -2453,6 +2460,9 @@ li { margin-bottom: .15em; }
       btn.setAttribute('aria-expanded', open ? 'false' : 'true');
       btn.classList.toggle('res-expand-btn--open', !open);
       content.hidden = open;
+      // C37: hide closed-row language chips when expanded (avoid duplication)
+      const closedLangs = btn.closest('.res-ts-item')?.querySelector('[data-closed-langs]');
+      if (closedLangs) closedLangs.hidden = !open;
     }, { signal });
 
     // cite dropdowns (C7: click-outside on document)
