@@ -3476,6 +3476,29 @@ html[data-theme="dark"] .res-topic-chip{
   border-color: rgba(255,255,255,.16);
   background: rgba(255,255,255,.05);
 }
+/* C30: sub-topic chip (transparent bg, dashed border) */
+.res-topic-chip--sub{
+  font-size: .72rem;
+  padding: .12rem .42rem;
+  border-radius: 2px;
+  border: 1px dashed rgba(15,23,42,.22);
+  background: transparent;
+  color: var(--muted);
+  white-space: nowrap;
+}
+html[data-theme="dark"] .res-topic-chip--sub{
+  border-color: rgba(255,255,255,.22);
+}
+/* C30: second row of sub-topic filter buttons */
+.res-filter-subrow{
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-top: -.35rem;
+  margin-bottom: .6rem;
+  padding-left: .15rem;
+}
+.res-filter-subrow:empty{ display: none; }
 .res-kw-chip{
   font-size: .72rem;
   padding: .12rem .42rem;
@@ -3762,7 +3785,8 @@ html[data-theme="dark"] .res-pub-abstract{
   border: 1px solid rgba(15,23,42,.16);
   white-space: nowrap;
 }
-html[data-theme="dark"] .res-ts-badge{
+/* C29: restrict to untyped badges only; [data-kind]/[data-role] variants keep their own colors */
+html[data-theme="dark"] .res-ts-badge:not([data-kind]){
   background: rgba(255,255,255,.05);
   border-color: rgba(255,255,255,.16);
 }
@@ -3775,7 +3799,7 @@ html[data-theme="dark"] .res-ts-badge{
   border: 1px solid rgba(15,23,42,.16);
   white-space: nowrap;
 }
-html[data-theme="dark"] .res-ts-role-badge{
+html[data-theme="dark"] .res-ts-role-badge:not([data-role]){
   background: rgba(255,255,255,.05);
   border-color: rgba(255,255,255,.16);
 }

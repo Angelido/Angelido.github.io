@@ -1631,7 +1631,7 @@ li { margin-bottom: .15em; }
       if (!s) return [];
       return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length > 1 && !STOP.has(t));
     };
-    const W = { title: 3, topics: 2, keywords: 2, abstract: 1, description: 1, eventDescription: 1, authors: 1, venue: 1, event: 1, name: 1, talkTitle: 2, subtitle: 1, organizers: 1, tools: 1 };
+    const W = { title: 3, topics: 2, talkTopics: 2, _effectiveTopicLabels: 1, keywords: 2, abstract: 1, description: 1, eventDescription: 1, authors: 1, venue: 1, event: 1, name: 1, talkTitle: 2, subtitle: 1, organizers: 1, tools: 1 };
     const idx = docs.map((d) => {
       const tf = new Map();
       Object.entries(W).forEach(([field, w]) => {
@@ -1815,20 +1815,44 @@ li { margin-bottom: .15em; }
       .map(toEvent)
       .sort((a, b) => (b.sortDate || '').localeCompare(a.sortDate || ''));
 
-    // topic counts
-    const countTopic = (key) =>
-      [...pubs, ...talks, ...schools, ...projects].filter(x => (x.topics||[]).includes(key)).length;
-    const topicsWithCount = taxonomy
-      .map(t => ({ ...t, count: countTopic(t.key) }))
-      .filter(x => x.count > 0);
+    // C30: topic hierarchy helpers
+    const parentMap = new Map(taxonomy.map(t => [t.key, t.parent]));
+    const getAncestors = (key) => {
+      const ancs = [];
+      let p = parentMap.get(key);
+      while (p) { ancs.push(p); p = parentMap.get(p); }
+      return ancs;
+    };
+    const effectiveTopics = (item) => {
+      const explicit = [...(item.topics || []), ...(item.talkTopics || [])];
+      const all = new Set(explicit);
+      explicit.forEach(k => getAncestors(k).forEach(a => all.add(a)));
+      return all;
+    };
+    const allBaseItems = [...pubs, ...talks, ...schools, ...projects];
+    const countTopic = (key) => allBaseItems.filter(x => effectiveTopics(x).has(key)).length;
 
-    // BM25 index (all items)
+    // C30: separate macro (parent=null) and sub-topics; filter bar shows only macros
+    const macroTopics = taxonomy.filter(t => t.parent === null);
+    const subTopicsAll = taxonomy.filter(t => t.parent !== null);
+    const topicsWithCount = macroTopics
+      .map(t => ({ ...t, count: countTopic(t.key) }))
+      .sort((a, b) => b.count - a.count);
+    const shownMacros  = topicsWithCount.filter(t => t.count >= 2).slice(0, 6);
+    const hiddenMacros = topicsWithCount.filter(t => !shownMacros.includes(t));
+
+    // BM25 index — C30: add effective topic labels per item
     const allIndexItems = [
       ...pubs.map(p => ({ ...p, _kind: 'pub' })),
       ...talkItems,
       ...schoolItems,
       ...projects.map(p => ({ ...p, _kind: 'project' })),
-    ];
+    ].map(item => {
+      const topicLabels = [...effectiveTopics(item)]
+        .map(k => { const t = taxonomy.find(x => x.key === k); return t ? t.label : k; })
+        .join(' ');
+      return { ...item, _effectiveTopicLabels: topicLabels };
+    });
     const searchFn = buildResearchIndex(allIndexItems);
 
     // pub year groups
@@ -1903,9 +1927,8 @@ li { margin-bottom: .15em; }
       const metaVenue = venueDisplay || (['preprint'].includes((p.status||'').toLowerCase()) ? 'Preprint' : '');
       const metaExtra = (!venueDisplay && arxivIdM) ? `arXiv:${arxivIdM}` : (pubPart || null);
       const metaParts = [p.year, metaVenue, metaExtra].filter(Boolean).join(' · ');
-      const topicTitle = isIt ? 'Topic (usato dai filtri)' : 'Topic (used by filters)';
       const kwTitle    = isIt ? 'Parola chiave (usata dalla ricerca)' : 'Keyword (used by search)';
-      const topicChips = (p.topics||[]).map(t => `<span class="res-topic-chip" title="${escAttr(topicTitle)}" aria-label="${escAttr(topicTitle)}: ${escAttr(t)}">${esc(t)}</span>`).join('');
+      const topicChips = (p.topics||[]).map(k => topicChipHtml(k)).join('');
       const kwChips    = (p.keywords||[]).map(k => `<span class="res-kw-chip" title="${escAttr(kwTitle)}" aria-label="${escAttr(kwTitle)}: ${escAttr(k)}">${esc(k)}</span>`).join('');
       const links      = (p.links||[]).filter(l => l.url);
       const linkBtns   = links.map(l => `<a class="res-btn${btnKind(l.label)}" href="${escAttr(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('');
@@ -1953,11 +1976,20 @@ li { margin-bottom: .15em; }
       return item.date || item.dates || sd;
     };
 
+    // C30: render a topic chip (macro=filled, sub=dashed)
+    const topicChipHtml = (key) => {
+      const t = taxonomy.find(x => x.key === key);
+      const lbl = t ? esc(t.short || t.label) : esc(key);
+      const isSub = t && t.parent !== null;
+      return `<span class="${isSub ? 'res-topic-chip--sub' : 'res-topic-chip'}">${lbl}</span>`;
+    };
+
     // C21: unified event item HTML (talks + schools merged)
     const eventHtml = (ev, idx) => {
       const dateStr  = shortDate(ev);
-      const tArr     = ev.topics || [];
-      const tChips   = tArr.map(t => `<span class="res-topic-chip">${esc(t)}</span>`).join('');
+      // C30: event topics → "About" block; talkTopics → "My talk" block; no chips in closed row
+      const evChips  = (ev.topics||[]).map(k => topicChipHtml(k)).join('');
+      const tkChips  = (ev.talkTopics||[]).map(k => topicChipHtml(k)).join('');
       // C26: data-kind / data-role attributes drive CSS colors
       const kindKey = ev._srcKind === 'school' ? 'school' : (ev.type || '').toLowerCase().includes('workshop') ? 'workshop' : '';
       const typeTag  = ev.type ? `<span class="res-ts-badge"${kindKey ? ` data-kind="${kindKey}"` : ''}>${esc(ev.type)}</span>` : '';
@@ -1986,15 +2018,19 @@ li { margin-bottom: .15em; }
         <div class="res-ts-talktitle" lang="en">${esc(ev.talk.title)}</div>
         ${ev.talk.subtitle ? `<p class="pub-meta"><em>${esc(ev.talk.subtitle)}</em></p>` : ''}
         ${ev.talk.description ? `<p class="pub-meta">${esc(ev.talk.description)}</p>` : ''}
+        ${tkChips ? `<div class="res-proj-tags" style="margin-top:.4rem">${tkChips}</div>` : ''}
         ${(ev.talk.poster||ev.talk.slides) ? `<div class="res-ts-actions">
           ${ev.talk.poster ? `<a class="res-btn res-btn--event" href="${escAttr(ev.talk.poster)}" target="_blank" rel="noopener">${esc(posterLbl)}</a>` : ''}
           ${ev.talk.slides ? `<a class="res-btn res-btn--doc"   href="${escAttr(ev.talk.slides)}" target="_blank" rel="noopener">${esc(slidesLbl)}</a>` : ''}
         </div>` : ''}` : '';
 
+      // C30: about chips in "About" block (only if no "My talk"); nothing in closed row
       const expandedHtml = `${aboutBlock}${myTalkBlock}
-        ${tChips ? `<div class="res-proj-tags" style="margin-top:.5rem">${tChips}</div>` : ''}`;
+        ${(!ev.talk && evChips) ? `<div class="res-proj-tags" style="margin-top:.4rem">${evChips}</div>` : ''}`;
 
-      return `<li class="res-ts-item" data-event-idx="${idx}" data-topics='${JSON.stringify(tArr)}'>
+      // C30: data-topics contains all explicit topics for filtering via effectiveTopics
+      const allEvTopics = [...(ev.topics||[]), ...(ev.talkTopics||[])];
+      return `<li class="res-ts-item" data-event-idx="${idx}" data-topics='${JSON.stringify(allEvTopics)}'>
         <div class="res-ts-row">
           <span class="res-ts-date">${esc(dateStr)}</span>
           <div class="res-ts-main">
@@ -2016,7 +2052,7 @@ li { margin-bottom: .15em; }
     // software (C2/C15/C19: no date column; C27: tools separate from languages)
     const langKeyMap = { 'c++':'cpp', 'c':'c', 'cmake':'cmake', 'python':'python', 'latex':'latex', 'rust':'rust', 'java':'java' };
     const projHtml = (p, idx) => {
-      const tChips   = (p.topics||[]).map(t => `<span class="res-topic-chip">${esc(t)}</span>`).join('');
+      const tChips   = (p.topics||[]).map(k => topicChipHtml(k)).join('');
       const lChips   = (p.languages||[]).map(l => {
         const dk = langKeyMap[l.toLowerCase()] || '';
         if (!dk) console.warn('[Research] unknown language color:', l);
@@ -2044,15 +2080,23 @@ li { margin-bottom: .15em; }
       </li>`;
     };
 
-    // filter bar (C1: short topic names, aria-pressed)
-    const filterBarHtml = topicsWithCount.length ? `
+    // C30: filter bar — macro topics only (parent=null, count≥2, max 6) + "More topics" if needed
+    const moreTopicsLbl = (n) => isIt ? `Altri topic (${n})` : `More topics (${n})`;
+    const filterBarHtml = shownMacros.length ? `
       <div class="res-filter-bar">
-        <div class="res-tags-row">
+        <div class="res-tags-row" id="resFilterRow">
           <button class="res-tag res-tag--active" data-topic="" aria-pressed="true">${esc(filterAll)}</button>
-          ${topicsWithCount.map(t => `<button class="res-tag" data-topic="${escAttr(t.key)}" aria-pressed="false">
+          ${shownMacros.map(t => `<button class="res-tag" data-topic="${escAttr(t.key)}" aria-pressed="false">
+            ${esc(t.short || t.label)}<span class="res-tag-count">${t.count}</span>
+          </button>`).join('')}
+          ${hiddenMacros.length ? `<button class="res-tag" id="resMoreTopics" aria-expanded="false" data-topic-more="1">
+            ${esc(moreTopicsLbl(hiddenMacros.length))}
+          </button>` : ''}
+          ${hiddenMacros.map(t => `<button class="res-tag" data-topic="${escAttr(t.key)}" aria-pressed="false" hidden>
             ${esc(t.short || t.label)}<span class="res-tag-count">${t.count}</span>
           </button>`).join('')}
         </div>
+        <div class="res-filter-subrow" id="resFilterSubrow" aria-live="polite"></div>
       </div>` : '';
 
     // sub-nav (C21: 3 sections; C17: counts updated by scroll-spy)
@@ -2118,26 +2162,54 @@ li { margin-bottom: .15em; }
     let searchQuery    = '';
     let activeTopicKey = null; // null = all
 
-    // topic filter apply (C21: 3 sections; C15: software show/hide)
+    // C30: check if item passes active topic filter using effectiveTopics
+    const itemPassesFilter = (el) => {
+      if (!activeTopicKey) return true;
+      const explicit = JSON.parse(el.dataset.topics || '[]');
+      const eff = new Set(explicit);
+      explicit.forEach(k => getAncestors(k).forEach(a => eff.add(a)));
+      return eff.has(activeTopicKey);
+    };
+
+    // C30: update sub-topic row under filter bar
+    const updateSubrow = () => {
+      const subrow = $('#resFilterSubrow', app);
+      if (!subrow) return;
+      if (!activeTopicKey) { subrow.innerHTML = ''; return; }
+      const activeMacro = macroTopics.find(t => t.key === activeTopicKey);
+      if (!activeMacro) { subrow.innerHTML = ''; return; }
+      const children = subTopicsAll.filter(t => t.parent === activeTopicKey);
+      if (!children.length) { subrow.innerHTML = ''; return; }
+      subrow.innerHTML = children.map(t => {
+        const cnt = countTopic(t.key);
+        if (!cnt) return '';
+        return `<button class="res-tag" data-topic="${escAttr(t.key)}" aria-pressed="false" style="font-size:.74rem;padding:.15rem .5rem">
+          ${esc(t.short || t.label)}<span class="res-tag-count">${cnt}</span>
+        </button>`;
+      }).join('');
+    };
+
+    // topic filter apply (C21: 3 sections; C15: software show/hide; C30: effectiveTopics)
     const applyTopicFilter = () => {
       const isFiltered = !!activeTopicKey;
       const st = $('#resSoftToggle', app);
       const isExpanded = st ? st.getAttribute('aria-expanded') === 'true' : false;
       if (st) st.hidden = isFiltered;
 
+      updateSubrow();
+
       // publications
       $$('.res-pub', app).forEach(el => {
-        const show = !isFiltered || (JSON.parse(el.dataset.topics||'[]')).includes(activeTopicKey);
-        el.style.display = show ? '' : 'none';
+        el.style.display = itemPassesFilter(el) ? '' : 'none';
       });
       $$('.res-year-group', app).forEach(g => {
         g.hidden = !g.querySelector('.res-pub:not([style*="display: none"])');
       });
       const visP = $$('.res-pub', app).filter(el => el.style.display !== 'none').length;
 
-      // events (C21: merged talks + schools)
+      // events (C21: merged; C30: effectiveTopics)
       const visEv = $$('#resEventsList .res-ts-item', app).filter(el => {
-        const show = !isFiltered || (JSON.parse(el.dataset.topics||'[]')).includes(activeTopicKey);
+        const show = itemPassesFilter(el);
         el.style.display = show ? '' : 'none';
         return show;
       }).length;
@@ -2146,7 +2218,7 @@ li { margin-bottom: .15em; }
       let visSoft = 0;
       $$('.res-proj-item', app).forEach((el, i) => {
         if (isFiltered) {
-          const match = (JSON.parse(el.dataset.topics||'[]')).includes(activeTopicKey);
+          const match = itemPassesFilter(el);
           el.removeAttribute('hidden');
           el.style.display = match ? '' : 'none';
           if (match) visSoft++;
@@ -2242,15 +2314,34 @@ li { margin-bottom: .15em; }
       }
     });
 
-    // topic filter buttons (C1)
+    // topic filter buttons (C1; C30: "More topics" toggle, sub-topic row)
     app.addEventListener('click', (e) => {
+      // "More topics" toggle
+      const moreBtn = e.target.closest('[data-topic-more]');
+      if (moreBtn) {
+        const expanded = moreBtn.getAttribute('aria-expanded') === 'true';
+        moreBtn.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+        $$('[data-topic]:not([data-topic=""])', app).forEach(b => {
+          if (b.dataset.topicMore) return; // skip the toggle button itself
+          const isMacroHidden = hiddenMacros.some(t => t.key === b.dataset.topic);
+          if (isMacroHidden) b.hidden = expanded;
+        });
+        return;
+      }
       const btn = e.target.closest('[data-topic]');
       if (!btn || !btn.classList.contains('res-tag')) return;
-      activeTopicKey = btn.dataset.topic || null;
+      const clicked = btn.dataset.topic || null;
+      // sub-topic: clicking it again (already active) resets to its parent macro
+      if (clicked && activeTopicKey === clicked) {
+        const t = taxonomy.find(x => x.key === clicked);
+        activeTopicKey = (t && t.parent) ? t.parent : null;
+      } else {
+        activeTopicKey = clicked;
+      }
       $$('[data-topic]', app).forEach(b => {
         const active = b.dataset.topic === (activeTopicKey || '');
         b.classList.toggle('res-tag--active', active);
-        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
       applyTopicFilter();
     }, { signal });
