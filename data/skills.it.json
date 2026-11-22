@@ -1,0 +1,31 @@
+[
+  {
+    "label": "Linguaggi di programmazione",
+    "items": [
+      "C/C++",
+      "Python",
+      "Java",
+      "Matlab",
+      "JavaScript",
+      "LaTeX"
+    ]
+  },
+  {
+    "label": "Conoscenza di base",
+    "items": [
+      "OCaml",
+      "R",
+      "Rust",
+      "HTML/CSS"
+    ]
+  },
+  {
+    "label": "Strumenti",
+    "items": [
+      "Visual Studio",
+      "GitHub",
+      "Linux",
+      "macOS"
+    ]
+  }
+]

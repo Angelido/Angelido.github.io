@@ -158,8 +158,17 @@
       fetch(`${base}/places.json`).then((r) => r.json()),
     ]);
 
-    state.data = { profile, posts, education, experience, publications, topics, talks, projects, schools, social, cv, places };
+    // H2: load news + picks + tags with graceful fallback
+    const tryJson = (url, def) => fetch(url).then(r => r.json()).catch(e => { console.warn('[loadData] fetch failed:', url); return def; });
+    const [news, picks, postTags, skills, certifications] = await Promise.all([
+      tryJson(`${base}/news.${state.lang}.json`, []),
+      tryJson(`${base}/picks.json`, { albums: [], books: [] }),
+      tryJson(`${base}/tags.json`, { types: {} }),
+      tryJson(`${base}/skills.${state.lang}.json`, []),
+      tryJson(`${base}/certifications.${state.lang}.json`, []),
+    ]);
 
+    state.data = { profile, posts, education, experience, publications, topics, talks, projects, schools, social, cv, places, news, picks, postTags, skills, certifications };
   }
 
   /* =========================================================
@@ -171,12 +180,14 @@
     '/posts': renderPosts,
     '/research': renderResearch,
     '/experience': async () => {
-      history.replaceState(null, null, '/about#path');
+      history.replaceState(null, null, '/about');
       updateActiveNavLinks();
       await renderAbout();
     },
     '/cv': renderCV,
     '/map': renderMap,
+    '/news': renderNews,
+    '/picks': renderPicks,
     '/research/publications': renderPublications,
     '/privacy': renderPrivacy
   };
@@ -189,11 +200,32 @@
 
   function updateActiveNavLinks() {
     const path = parsePath();
-    const navPath = path.startsWith('/posts/') ? '/posts' : path;
+    // /posts/* → /posts; /research/* → /research; /news|/picks → More btn active
+    const moreRoutes = new Set(['/news', '/picks']);
+    const navPath = path.startsWith('/posts/') ? '/posts'
+      : path.startsWith('/research/') ? '/research'
+      : moreRoutes.has(path) ? null : path;
 
-    $$('.nav-item[data-route]').forEach((link) => {
-      link.classList.toggle('active', navPath === link.dataset.route);
+    // regular [data-route] links (skip sub-items handled separately)
+    $$('.nav-item[data-route]:not(.nav-item--sub)').forEach((link) => {
+      link.classList.toggle('active', navPath !== null && navPath === link.dataset.route);
     });
+
+    // sub-items in mobile nav
+    $$('.nav-item--sub[data-route]').forEach((link) => {
+      link.classList.toggle('active', path === link.dataset.route);
+    });
+
+    // More dropdown items
+    $$('.nav-more-item[data-route]').forEach((item) => {
+      item.classList.toggle('active', path === item.dataset.route);
+    });
+
+    // More button active when on a "more" route
+    const moreBtn = $('#moreBtn');
+    if (moreBtn) {
+      moreBtn.classList.toggle('active', moreRoutes.has(path));
+    }
   }
 
   function navigate(href) {
@@ -204,6 +236,10 @@
   function onRouteChange() {
     const path = parsePath();
 
+    // Close More dropdown on any navigation
+    const _mm = $('#moreMenu');
+    if (_mm && !_mm.hidden) { _mm.hidden = true; $('#moreBtn')?.setAttribute('aria-expanded','false'); }
+
     // Run any page-specific cleanup registered by the previous route
     $('#app')?._resCleanup?.();
 
@@ -212,7 +248,16 @@
       const postId = decodeURIComponent(path.split('/')[2] || '');
       renderPostDetail(postId);
       updateActiveNavLinks();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo(0, 0);
+      return;
+    }
+
+    // Dynamic pub detail route: /research/<id>
+    if (!routes[path] && path.startsWith('/research/') && path.split('/').length >= 3) {
+      const pubId = decodeURIComponent(path.split('/')[2] || '');
+      renderPubDetail(pubId);
+      updateActiveNavLinks();
+      window.scrollTo(0, 0);
       return;
     }
 
@@ -220,7 +265,7 @@
 
     view();
     updateActiveNavLinks();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
   }
 
   /* =========================================================
@@ -309,7 +354,8 @@
       return `\n\n${token}\n\n`;
     });
     // Standalone \begin{environment}...\end{environment}
-    md = md.replace(/\\begin\{(equation\*?|align\*?|gather\*?|multline\*?|split)\}([\s\S]*?)\\end\{\1\}/g, (match, env, inner) => {
+    // Also consume optional surrounding $$ delimiters (prevents orphan <p>$$</p>)
+    md = md.replace(/(?:\$\$\s*)?\\begin\{(equation\*?|align\*?|gather\*?|multline\*?|split)\}([\s\S]*?)\\end\{\1\}(?:\s*\$\$)?/g, (match, env, inner) => {
       const token = `@@MATH_${mathBlocks.length}@@`;
       const numbered = env === 'equation';
       const math = /^equation/.test(env) ? inner.trim() : match;
@@ -457,6 +503,7 @@
       observation: { en: 'Observation', it: 'Osservazione',  style: 'remark',     noNum: false },
       note:        { en: 'Note',        it: 'Nota',          style: 'remark',     noNum: false },
       proof:       { en: 'Proof',       it: 'Dimostrazione', style: 'proof',      noNum: true  },
+      principle:   { en: 'Principle',   it: 'Principio',     style: 'principle',  noNum: true, titleOnly: true },
     };
     const counters = {};
     const blocks = [];
@@ -467,17 +514,24 @@
         const info = TYPES[key];
         if (!info) return _;
         const lang = state.lang === 'it' ? 'it' : 'en';
-        let label = info[lang];
-        if (!info.noNum) {
-          counters[key] = (counters[key] || 0) + 1;
-          label += ` ${counters[key]}`;
+        let label;
+        if (info.titleOnly) {
+          label = name || info[lang];
+        } else {
+          label = info[lang];
+          if (!info.noNum) {
+            counters[key] = (counters[key] || 0) + 1;
+            label += ` ${counters[key]}`;
+          }
+          if (name) label += ` (${name})`;
         }
-        if (name) label += ` (${name})`;
 
         let inner = await renderMarkdownFragment(content.trim());
         const labelHtml = info.style === 'proof'
           ? `<em class="theorem-label">${label}.</em>&ensp;`
-          : `<strong class="theorem-label">${label}.</strong>&ensp;`;
+          : info.style === 'principle'
+            ? `<strong class="theorem-label">${esc(label)}</strong>`
+            : `<strong class="theorem-label">${label}.</strong>&ensp;`;
 
         const pIdx = inner.indexOf('<p>');
         if (pIdx !== -1) {
@@ -542,6 +596,20 @@
     return { bodyHtml: html, refsHtml };
   }
 
+  function fitKatexDisplays(container) {
+    if (!container) return;
+    const minScale = window.innerWidth <= 450 ? 0.7 : 0.8;
+    container.querySelectorAll('.katex-display').forEach(disp => {
+      const katexEl = disp.querySelector(':scope > .katex');
+      if (!katexEl) return;
+      katexEl.style.fontSize = '';
+      if (disp.scrollWidth > disp.clientWidth + 1) {
+        const ratio = disp.clientWidth / disp.scrollWidth;
+        katexEl.style.fontSize = `${Math.max(ratio, minScale)}em`;
+      }
+    });
+  }
+
   function renderMath(container) {
     if (window.renderMathInElement) {
     renderMathInElement(container, {
@@ -586,11 +654,17 @@
   // Remove trailing dot some locales produce (e.g., "feb." -> "feb")
   s = s.replace('.', '');
 
+  // en-GB returns "Sept" for September; normalise to 3-letter "Sep"
+  s = s.replace('Sept', 'Sep');
+
   // Capitalize first letter -> "Feb 2026", "Giu 2026"
   s = s.charAt(0).toUpperCase() + s.slice(1);
 
   return s;
 }
+
+// Normalize en-GB "Sept" → "Sep" (applied after any Intl month format)
+function fixSept(s) { return s.replace('Sept', 'Sep'); }
 
   function slugifyHeading(text) {
     return String(text || '')
@@ -656,23 +730,10 @@
         tocClickLock = true;
         setActive(id);
 
-        target.scrollIntoView({
-          behavior: 'smooth',
-          block: 'start'
-        });
+        const prefersReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        target.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
 
-        // Compensate the fixed topbar after scrollIntoView
-        setTimeout(() => {
-          window.scrollBy({
-            top: -96,
-            behavior: 'instant'
-          });
-        }, 40);
-
-        // Release observer lock shortly after the jump
-        setTimeout(() => {
-          tocClickLock = false;
-        }, 450);
+        setTimeout(() => { tocClickLock = false; }, 450);
       });
     });
 
@@ -708,6 +769,39 @@
     setActive(headings[0].id);
   }
 
+  function setupCopyLinks(bodyEl, isIt) {
+    if (!bodyEl) return;
+    const usedIds = new Set();
+    const liveEl  = document.createElement('span');
+    liveEl.setAttribute('aria-live', 'polite');
+    liveEl.setAttribute('aria-atomic', 'true');
+    liveEl.className = 'post-copy-live';
+    bodyEl.appendChild(liveEl);
+    bodyEl.querySelectorAll('h2, h3').forEach((h, idx) => {
+      if (!h.id) {
+        let base = slugifyHeading(h.textContent) || `section-${idx + 1}`;
+        let id = base; let n = 2;
+        while (usedIds.has(id)) { id = `${base}-${n++}`; }
+        h.id = id;
+      }
+      usedIds.add(h.id);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'post-heading-copy';
+      btn.setAttribute('aria-label', isIt ? 'Copia link' : 'Copy link');
+      btn.innerHTML = `<svg viewBox="0 0 16 16" fill="none" width="13" height="13" aria-hidden="true"><path d="M6.5 10.5H4a2.5 2.5 0 0 1 0-5h2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M9.5 5.5H12a2.5 2.5 0 0 1 0 5H9.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><line x1="5.5" y1="8" x2="10.5" y2="8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const url = location.origin + location.pathname + '#' + h.id;
+        navigator.clipboard.writeText(url).then(() => {
+          liveEl.textContent = isIt ? 'Copiato!' : 'Copied!';
+          setTimeout(() => { liveEl.textContent = ''; }, 2000);
+        }).catch(() => {});
+      });
+      h.appendChild(btn);
+    });
+  }
+
   /* =========================================================
      UI components
   ========================================================== */
@@ -741,7 +835,7 @@
     return `
       <section class="section section-head">
         <h1>${title}</h1>
-        ${intro ? `<p class="page-intro">${intro}</p>` : ``}
+        ${intro ? `<p class="rs-lede">${intro}</p>` : ``}
       </section>
     `;
   }
@@ -782,88 +876,1026 @@
   }
 
   /* =========================================================
+     Shared render helpers (H1)
+  ========================================================== */
+  const esc     = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const escAttr = esc;
+  const pickText = (x) => !x ? '' : (typeof x === 'object' ? (x[state.lang] || x.en || '') : String(x));
+
+  function fmtAuthors(str, isIt) {
+    if (!str) return '';
+    const authors = str.split(', ').map((name) => {
+      const tokens = name.trim().split(' ');
+      if (tokens.length < 2) return esc(name);
+      const last     = tokens[tokens.length - 1];
+      const initials = tokens.slice(0, -1).map((t) => t[0] + '.').join(' ');
+      const abbr = `${initials} ${last}`;
+      return abbr === 'A. Nardone' ? `<strong>${esc(abbr)}</strong>` : esc(abbr);
+    });
+    if (authors.length === 1) return authors[0];
+    if (authors.length === 2) return authors.join(isIt ? ' e ' : ' and ');
+    return authors.slice(0, -1).join(', ') + (isIt ? ' e ' : ', and ') + authors[authors.length - 1];
+  }
+
+  const _peerStatuses = new Set(['to appear', 'published', 'in pubblicazione', 'pubblicato']);
+  function reviewBadge(status) {
+    if (!status) return '';
+    return _peerStatuses.has(status.toLowerCase())
+      ? `<span class="pub-review-badge pub-review-badge--peer">● Peer-reviewed</span>`
+      : `<span class="pub-review-badge pub-review-badge--preprint">● Preprint</span>`;
+  }
+
+  const _DOC_SET   = new Set(['doi', 'arxiv', 'paper', 'pdf', 'preprint', 'short paper']);
+  const _CODE_SET  = new Set(['github', 'code', 'repo']);
+  const _EVENT_SET = new Set(['event', 'poster', 'slide', 'slides', 'school page', 'pagina scuola', 'locandina', 'evento']);
+  function btnKind(label) {
+    const l = (label || '').toLowerCase();
+    if (_CODE_SET.has(l))  return ' rs-btn--code';
+    if (_EVENT_SET.has(l)) return ' rs-btn--event';
+    if (_DOC_SET.has(l))   return ' rs-btn--doc';
+    return '';
+  }
+
+  function topicChipHtml(key, taxonomy) {
+    const t = (taxonomy || []).find(x => x.key === key);
+    return `<span class="rs-chip">${t ? esc(t.label) : esc(key)}</span>`;
+  }
+  function kwChipHtml(kw, kwTitle) {
+    return `<span class="rs-chip--kw" title="${escAttr(kwTitle)}" aria-label="${escAttr(kwTitle)}: ${escAttr(kw)}">${esc(kw)}</span>`;
+  }
+  function sortTopicArr(arr, taxonomy) {
+    return [...(arr || [])].sort((a, b) => {
+      const ia = (taxonomy || []).findIndex(x => x.key === a);
+      const ib = (taxonomy || []).findIndex(x => x.key === b);
+      return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+    });
+  }
+  function sortKwArr(arr) {
+    return [...(arr || [])].sort((a, b) => a.localeCompare(b, undefined, {sensitivity: 'base'}));
+  }
+
+  function buildBibtex(p) {
+    if (p.bibtex) return p.bibtex;
+    const key  = `${(p.authors||'').split(',')[0].split(' ').pop().toLowerCase()}${p.year||''}`;
+    const type = _peerStatuses.has((p.status||'').toLowerCase()) ? 'inproceedings' : 'misc';
+    const fields = [`  title={${p.title||''}}`, `  author={${p.authors||''}}`, `  year={${p.year||''}}`];
+    if (p.venue)  fields.push(`  booktitle={${p.venue}}`);
+    if (p.pages)  fields.push(`  pages={${p.pages.replace(/–/g,'--')}}`);
+    if (p.doi)    fields.push(`  doi={${p.doi}}`);
+    return `@${type}{${key},\n${fields.map((f, i) => f + (i < fields.length - 1 ? ',' : '')).join('\n')}\n}`;
+  }
+  function buildAPA(p) {
+    const authorsAPA = (p.authors||'').split(', ').map(name => {
+      const parts = name.trim().split(' ');
+      if (parts.length < 2) return name;
+      const last  = parts[parts.length - 1];
+      const inits = parts.slice(0, -1).map(t => t[0] + '.').join(' ');
+      return `${last}, ${inits}`;
+    });
+    const authStr = authorsAPA.length <= 2
+      ? authorsAPA.join(', & ')
+      : authorsAPA.slice(0, -1).join(', ') + ', & ' + authorsAPA[authorsAPA.length - 1];
+    const arxivLA  = (p.links||[]).find(l => l.url?.includes('arxiv.org/abs/'));
+    const arxivIdA = arxivLA ? arxivLA.url.split('/abs/')[1] : null;
+    const venue = p.proceedings || p.venueShort || p.venue || (arxivIdA ? `arXiv preprint arXiv:${arxivIdA}` : '');
+    const pages = p.pages ? `, pp. ${p.pages}` : '';
+    const doi   = p.doi ? ` https://doi.org/${p.doi}` : '';
+    const venuePart = [venue + pages, p.publisher || ''].filter(Boolean).join('. ');
+    return (`${authStr} (${p.year||''}). ${p.title||''}.` + (venuePart ? ` ${venuePart}.` : '') + doi).replace(/\.{2,}/g, '.').trimEnd();
+  }
+  function buildPlain(p) {
+    const doi = p.doi ? ` DOI: ${p.doi}` : '';
+    const arxivLP  = (p.links||[]).find(l => l.url?.includes('arxiv.org/abs/'));
+    const arxivIdP = arxivLP ? arxivLP.url.split('/abs/')[1] : null;
+    const venue = p.proceedings || p.venueShort || p.venue || (arxivIdP ? `arXiv preprint arXiv:${arxivIdP}` : '');
+    const pages = p.pages ? `, pp. ${p.pages}` : '';
+    return (`${p.authors||''} (${p.year||''}). ${p.title||''}.` + ((venue + pages) ? ` ${venue + pages}.` : '') + doi).trimEnd();
+  }
+
+  function renderPubRow(p, idx, opts) {
+    const {
+      isIt       = false,
+      taxonomy   = [],
+      citeBtnLbl = 'Cite',
+      citeBib    = 'Copy BibTeX',
+      citeApa    = 'Copy APA',
+      citePlain  = 'Copy plain text',
+      citeDl     = 'Download .bib file',
+      abstractLbl = 'Abstract',
+    } = opts || {};
+    const kwTitle    = isIt ? 'Parola chiave (usata dalla ricerca)' : 'Keyword (used by search)';
+    const venueDisplay = p.venueShort || '';
+    const arxivLM  = (p.links||[]).find(l => l.url?.includes('arxiv.org/abs/'));
+    const arxivIdM = arxivLM ? arxivLM.url.split('/abs/')[1] : null;
+    const pubPart  = [p.publisher, p.pages ? `pp. ${p.pages}` : null].filter(Boolean).join(', ');
+    const metaVenue = venueDisplay || (['preprint'].includes((p.status||'').toLowerCase()) ? 'Preprint' : '');
+    const metaExtra = (!venueDisplay && arxivIdM) ? `arXiv:${arxivIdM}` : (pubPart || null);
+    const metaParts = [p.year, metaVenue, metaExtra].filter(Boolean).join(' · ');
+    const topicChips = sortTopicArr(p.topics||[], taxonomy).map(k => topicChipHtml(k, taxonomy)).join('');
+    const kwChips    = sortKwArr(p.keywords||[]).map(k => kwChipHtml(k, kwTitle)).join('');
+    const links      = (p.links||[]).filter(l => l.url);
+    const linkBtns   = links.map(l => `<a class="rs-btn${btnKind(l.label)}" href="${escAttr(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('');
+    const citeMenu   = `<div class="res-cite-wrap" data-idx="${idx}">
+      <button class="rs-btn rs-btn--act rs-btn--cite" aria-expanded="false" aria-haspopup="menu" type="button">
+        ${esc(citeBtnLbl)}<svg class="res-cite-caret" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="res-cite-menu" role="menu" hidden>
+        <button class="res-cite-item" role="menuitem" data-action="copy-bibtex">${esc(citeBib)}</button>
+        <button class="res-cite-item" role="menuitem" data-action="copy-apa">${esc(citeApa)}</button>
+        <button class="res-cite-item" role="menuitem" data-action="copy-plain">${esc(citePlain)}</button>
+        <button class="res-cite-item" role="menuitem" data-action="download-bib">${esc(citeDl)}</button>
+      </div>
+    </div>`;
+    const absBtn = p.abstract
+      ? `<button class="rs-btn rs-btn--act rs-btn--abstract" aria-expanded="false" type="button">${esc(abstractLbl)}</button>` : '';
+    return `<li class="res-pub rs-row-item--pub" data-pub-idx="${idx}" data-res-id="pub-${idx}" data-topics='${JSON.stringify(p.topics||[])}'>
+      ${p.id ? `<a class="rs-row-link" href="/research/${escAttr(p.id)}" aria-label="${escAttr(p.title || '')}" tabindex="0"></a>` : ''}
+      ${metaParts ? `<div class="pub-meta res-pub-meta-line">${esc(metaParts)}</div>` : ''}
+      ${reviewBadge(p.status)}
+      <h3 class="res-pub-title" lang="en" data-orig-title="${escAttr(p.title)}">${esc(p.title)}</h3>
+      <div class="res-pub-authors pub-meta">${fmtAuthors(p.authors, isIt)}</div>
+      ${(topicChips||kwChips) ? `<div class="res-pub-tags">${topicChips}${(topicChips && kwChips) ? '<span class="rs-sep" aria-hidden="true"></span>' : ''}${kwChips}</div>` : ''}
+      <div class="res-pub-buttons">${linkBtns}${citeMenu}${absBtn}</div>
+      ${p.abstract ? `<div class="res-pub-abstract" hidden lang="en"><p>${esc(p.abstract)}</p></div>` : ''}
+      <div class="res-cite-feedback" aria-live="polite" aria-atomic="true"></div>
+    </li>`;
+  }
+
+  /* shared: strip accents + lowercase for substring search */
+  const nrm = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+  /* shared search bar HTML (H13.3) */
+  function starsHtml(rating, isIt) {
+    if (rating == null) return '';
+    const pct    = (Math.floor(Math.min(10, Math.max(0, Number(rating)))) / 10 * 100).toFixed(2);
+    const numStr = Number(rating).toLocaleString(isIt ? 'it-IT' : 'en-GB', { maximumFractionDigits: 1 });
+    const lbl    = isIt ? `Voto ${numStr} su 10` : `Rating ${numStr} out of 10`;
+    return `<span class="rs-pick-stars" role="img" aria-label="${escAttr(lbl)}"><span class="rs-pick-stars-wrap" aria-hidden="true"><span class="rs-pick-stars-bg">★★★★★</span><span class="rs-pick-stars-fg" style="width:${pct}%">★★★★★</span></span><span class="rs-pick-stars-num" aria-hidden="true">${numStr}/10</span></span>`;
+  }
+
+  function renderSearchBar({ inputId, placeholder, clearLabel }) {
+    const svgLens = `<svg class="res-search-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.5" stroke="currentColor" stroke-width="1.5"/><line x1="12" y1="12" x2="16" y2="16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+    const svgX    = `<svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><line x1="1" y1="1" x2="13" y2="13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><line x1="13" y1="1" x2="1" y2="13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+    return `<div class="res-search-bar" role="search">
+      <div class="res-search-wrap">
+        ${svgLens}
+        <input type="search" id="${escAttr(inputId)}" class="res-search-input"
+               placeholder="${escAttr(placeholder)}" autocomplete="off" spellcheck="false">
+        <button class="res-search-clear" id="${escAttr(inputId + '-clear')}" type="button"
+                aria-label="${esc(clearLabel)}" hidden>${svgX}</button>
+      </div>
+    </div>`;
+  }
+
+  function renderNewsRow(item, opts) {
+    const { isIt = false, kindLabels = {} } = opts || {};
+    const dateStr = (() => {
+      if (!item.date) return '';
+      const parts = item.date.split('-');
+      const mo = fixSept(new Date(+parts[0], +parts[1] - 1, 1)
+        .toLocaleString(isIt ? 'it-IT' : 'en-GB', { month: 'short' }));
+      const day = parts[2] ? parts[2].padStart(2, '0') + ' ' : '';
+      return `${day}${isIt ? mo.toLowerCase() : mo} ${parts[0]}`;
+    })();
+    const dateShortStr = (() => {
+      if (!item.date) return '';
+      const parts = item.date.split('-');
+      const yr = +parts[0];
+      const d = new Date(yr, +parts[1] - 1, +(parts[2] || 1));
+      const loc = isIt ? 'it-IT' : 'en-GB';
+      return fixSept(yr === new Date().getFullYear()
+        ? d.toLocaleDateString(loc, { day: '2-digit', month: 'short' })
+        : d.toLocaleDateString(loc, { month: 'short', year: 'numeric' }));
+    })();
+    const isExternal = item.link && (item.link.startsWith('http') || item.link.startsWith('//'));
+    const extArrow = isExternal ? ' <span aria-hidden="true">↗</span>' : '';
+    // H8.4: kind in col3 (right column); supports both item.kind (new) and item.tag (old)
+    const kind = item.kind || item.tag || '';
+    // H9.2: tag badge (border+color, no dot)
+    const kindHtml = kind
+      ? `<span class="rs-news-kind rs-news-kind--${escAttr(kind)}">${esc(kindLabels[kind] || kind)}</span>`
+      : '';
+    const title = item.title || item.text || '';
+    const inner = `<div class="rs-row rs-row--news">
+      <div class="rs-row-date"><span class="rs-date-long">${esc(dateStr)}</span><span class="rs-date-short">${esc(dateShortStr)}</span></div>
+      <div class="rs-row-main">
+        <span class="rs-row-name">${esc(title)}${extArrow}</span>
+        ${item.description ? `<div class="rs-row-abstract rs-news-desc">${esc(item.description)}</div>` : ''}
+      </div>
+      ${kindHtml}
+    </div>`;
+    if (item.link) {
+      const target = isExternal ? ' target="_blank" rel="noopener"' : '';
+      return `<a href="${escAttr(item.link)}" class="rs-row-item rs-row-item--link"${target}>${inner}</a>`;
+    }
+    return `<div class="rs-row-item">${inner}</div>`;
+  }
+
+  function renderPostRow(post, opts) {
+    const { lang = 'en', tagTypes = {} } = opts || {};
+    const isIt = lang === 'it';
+    const dateStr = (() => {
+      if (!post.date) return '';
+      const d = new Date(post.date + 'T00:00:00');
+      return isNaN(d.getTime()) ? post.date
+        : fixSept(d.toLocaleDateString(isIt ? 'it-IT' : 'en-GB', { year: 'numeric', month: 'short', day: '2-digit' }));
+    })();
+    const title = esc(isIt && post.title_it ? post.title_it : post.title || '');
+    const abstract = post.abstract || '';
+    const tagHtml = renderPostTags(post, tagTypes);
+    // H8.10: use pre-computed readMins from JSON — never calculate from post.content (it's a file path)
+    const readMins = post.readMins || null;
+    const minReadLbl = isIt ? 'min di lettura' : 'min read';
+    // thumbnail (3rd column, hidden <600px via CSS)
+    const thumbHtml = post.thumb
+      ? `<img class="rs-row-thumb" src="${escAttr(post.thumb)}" alt="" width="96" height="64" loading="lazy" decoding="async">`
+      : `<div></div>`;
+    return `<a href="/posts/${escAttr(post.id)}" class="rs-row-item rs-row-item--link">
+      <div class="rs-row rs-row--post">
+        <div class="rs-row-date">${esc(dateStr)}</div>
+        <div class="rs-row-main">
+          <span class="rs-row-name">${title}</span>
+          ${abstract ? `<div class="rs-row-abstract">${esc(abstract)}</div>` : ''}
+          <div class="rs-row-meta--secondary">
+            ${tagHtml}
+            ${readMins ? `<span>${readMins}&thinsp;${esc(minReadLbl)}</span>` : ''}
+          </div>
+        </div>
+        ${thumbHtml}
+      </div>
+    </a>`;
+  }
+
+  /* H9.3: render post type tags with color coding from tags.json */
+  function renderPostTags(post, tagTypes) {
+    const tags = Array.isArray(post.tags) ? post.tags : [];
+    if (!tags.length) return '';
+    const typesMap  = tagTypes || {};
+    const typeTags  = tags.filter(t => typesMap[t]);
+    const topicTags = tags.filter(t => !typesMap[t]);
+    const typeHtml  = typeTags.map(t => `<span class="rs-post-tag rs-post-tag--${escAttr(typesMap[t])}">${esc(t)}</span>`).join('');
+    const topicHtml = topicTags.map(t => `<span class="rs-chip">${esc(t)}</span>`).join('');
+    const sep = (typeTags.length && topicTags.length) ? '<span class="rs-sep" aria-hidden="true"></span>' : '';
+    return topicHtml + sep + typeHtml;
+  }
+
+  /* H8.7: compact pub row for home — year | title + authors + status/venue + link btns */
+  function renderPubRowCompact(p, opts) {
+    const { isIt = false } = opts || {};
+    const year = p.year || (p.date ? p.date.slice(0, 4) : '');
+    const arxivL  = (p.links || []).find(l => l.url?.includes('arxiv.org/abs/'));
+    const arxivId = arxivL ? arxivL.url.split('/abs/')[1] : null;
+    const venueDisplay = p.venueShort || '';
+    const metaVenue = venueDisplay || (arxivId ? `arXiv:${arxivId}` : '');
+    const badge = reviewBadge(p.status);
+    const docLinks = (p.links || []).filter(l => l.url && _DOC_SET.has((l.label || '').toLowerCase()));
+    const linkBtns = docLinks.map(l => `<a class="rs-btn rs-btn--sm${btnKind(l.label)}" href="${escAttr(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('');
+    return `<div class="rs-row-item rs-row-item--pub">
+      ${p.id ? `<a class="rs-row-link" href="/research/${escAttr(p.id)}" aria-label="${escAttr(p.title || '')}" tabindex="0"></a>` : ''}
+      <div class="rs-row rs-row--pub-compact">
+        <div class="rs-row-date">${esc(String(year))}</div>
+        <div class="rs-row-main">
+          <span class="rs-row-name">${esc(p.title || '')}</span>
+          <div class="rs-pub-compact-authors pub-meta">${fmtAuthors(p.authors, isIt)}</div>
+          <div class="rs-row-meta--secondary">
+            ${badge}
+            ${metaVenue ? `<span>${esc(metaVenue)}</span>` : ''}
+            ${linkBtns}
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  /* =========================================================
+     H9.4: Publication detail page  /research/<id>
+  ========================================================== */
+  function renderPubDetail(pubId) {
+    const app = $('#app');
+    const pubs = state.data.publications || [];
+    const p = pubs.find(x => x.id === pubId);
+    if (!p) { renderNotFound(); return; }
+
+    const isIt = state.lang === 'it';
+    const taxonomy = state.data.topics || [];
+
+    const firstSentence = (p.abstract || '').split(/(?<=[.!?])\s+/)[0] || '';
+    setPageMeta(p.title, firstSentence || p.abstract || '');
+
+    const backLbl     = '← Research';
+    const abstractLbl = 'Abstract';
+    const detailsLbl  = isIt ? 'Dettagli pubblicazione' : 'Publication details';
+    const citeLbl     = isIt ? 'Citazione' : 'Cite';
+    const apaLbl      = 'APA';
+    const bibtexLbl   = 'BibTeX';
+    const copyLbl     = isIt ? 'Copia' : 'Copy';
+    const copiedLbl   = isIt ? 'Copiato!' : 'Copied!';
+    const dlBibLbl    = isIt ? 'Scarica .bib' : 'Download .bib';
+
+    const links    = (p.links || []).filter(l => l.url);
+    const linkBtns = links.map(l =>
+      `<a class="rs-btn${btnKind(l.label)}" href="${escAttr(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`
+    ).join('');
+
+    const kwTitle   = isIt ? 'Parola chiave' : 'Keyword';
+    const topicChips = sortTopicArr(p.topics || [], taxonomy).map(k => topicChipHtml(k, taxonomy)).join('');
+    const kwChips    = sortKwArr(p.keywords || []).map(k => kwChipHtml(k, kwTitle)).join('');
+    const tagsHtml   = (topicChips || kwChips)
+      ? `<div class="res-pub-tags rs-pub-detail-tags">${topicChips}${topicChips && kwChips ? '<span class="rs-sep" aria-hidden="true"></span>' : ''}${kwChips}</div>`
+      : '';
+
+    const dlItems = [];
+    if (p.type)       dlItems.push([isIt ? 'Tipo' : 'Type', esc(p.type)]);
+    if (p.venue)      dlItems.push([isIt ? 'Venue' : 'Venue', p.venueLink
+      ? `<a class="rs-pub-venue-link" href="${escAttr(p.venueLink)}" target="_blank" rel="noopener">${esc(p.venue)}</a>`
+      : esc(p.venue)]);
+    if (p.publisher)   dlItems.push([isIt ? 'Editore' : 'Publisher', esc(p.publisher)]);
+    if (p.proceedings) dlItems.push(['Proceedings', esc(p.proceedings)]);
+    if (p.pages)       dlItems.push([isIt ? 'Pagine' : 'Pages', esc(p.pages)]);
+    if (p.doi)         dlItems.push(['DOI', `<a class="rs-pub-venue-link" href="https://doi.org/${escAttr(p.doi)}" target="_blank" rel="noopener">${esc(p.doi)}</a>`]);
+    if (p.date)        dlItems.push([isIt ? 'Data' : 'Date', esc(p.date)]);
+    if (p.city && p.country) dlItems.push([isIt ? 'Luogo' : 'Location', esc(`${p.city}, ${p.country}`)]);
+    else if (p.year && !p.date) dlItems.push([isIt ? 'Anno' : 'Year', esc(String(p.year))]);
+
+    const dlHtml = dlItems.length
+      ? `<dl class="rs-pub-detail-dl">${dlItems.map(([dt, dd]) => `<dt>${dt}</dt><dd>${dd}</dd>`).join('')}</dl>`
+      : '';
+
+    const apa     = buildAPA(p);
+    const bibtex  = buildBibtex(p);
+    const bibUri  = 'data:text/plain;charset=utf-8,' + encodeURIComponent(bibtex);
+    const bibName = (p.id || 'citation') + '.bib';
+
+    app.innerHTML = `
+      <div class="rs-head">
+        <div class="rs-head-text">
+          <a class="rs-back-link" href="/research">${backLbl}</a>
+        </div>
+      </div>
+      <div class="rs-pub-detail-wrap">
+        <div class="rs-pub-detail-status">
+          ${reviewBadge(p.status)}
+          ${p.type ? `<span class="rs-pub-detail-type">${esc(p.type)}</span>` : ''}
+        </div>
+        <h1 class="rs-pub-detail-title">${esc(p.title || '')}</h1>
+        <div class="rs-pub-detail-authors pub-meta">${fmtAuthors(p.authors, isIt)}</div>
+        ${linkBtns ? `<div class="rs-head-btns rs-pub-detail-btns">${linkBtns}</div>` : ''}
+
+        ${tagsHtml}
+
+        ${p.abstract ? `
+        <section class="rs-sec">
+          <div class="rs-sec-header"><h2>${abstractLbl}</h2></div>
+          <p class="rs-pub-detail-abstract" lang="en">${esc(p.abstract)}</p>
+        </section>` : ''}
+
+        ${dlHtml ? `
+        <section class="rs-sec">
+          <div class="rs-sec-header"><h2>${detailsLbl}</h2></div>
+          ${dlHtml}
+        </section>` : ''}
+
+        <section class="rs-sec">
+          <div class="rs-sec-header"><h2>${citeLbl}</h2></div>
+          <div class="rs-pub-detail-cite">
+            <div class="rs-pub-cite-block">
+              <div class="rs-pub-cite-header">
+                <div class="rs-pub-cite-label">${apaLbl}</div>
+                <button class="rs-btn rs-btn--sm rs-btn--act rs-pub-cite-copy" data-copy-id="pd-apa" type="button">${copyLbl}</button>
+              </div>
+              <div class="rs-pub-cite-text" id="pd-apa">${esc(apa)}</div>
+            </div>
+            <div class="rs-pub-cite-block">
+              <div class="rs-pub-cite-header">
+                <div class="rs-pub-cite-label">${bibtexLbl}</div>
+                <button class="rs-btn rs-btn--sm rs-btn--act rs-pub-cite-copy" data-copy-id="pd-bibtex" type="button">${copyLbl}</button>
+                <a class="rs-btn rs-btn--sm rs-btn--act" href="${bibUri}" download="${escAttr(bibName)}">${dlBibLbl}</a>
+              </div>
+              <pre class="rs-pub-cite-pre" id="pd-bibtex">${esc(bibtex)}</pre>
+            </div>
+          </div>
+        </section>
+      </div>
+    `;
+
+    const ac = new AbortController();
+    app.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-copy-id]');
+      if (!btn) return;
+      const el = document.getElementById(btn.dataset.copyId);
+      if (!el) return;
+      const text = el.textContent;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = Object.assign(document.createElement('textarea'), { value: text });
+          Object.assign(ta.style, { position: 'fixed', top: '-1000px', opacity: '0' });
+          document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+        }
+        const orig = btn.textContent;
+        btn.textContent = copiedLbl;
+        setTimeout(() => { btn.textContent = orig; }, 1800);
+      } catch (_) {}
+    }, { signal: ac.signal });
+    app._resCleanup = () => ac.abort();
+  }
+
+  /* =========================================================
      Views
   ========================================================== */
   function renderAcademicHome() {
-    const { profile } = state.data;
     const app = $('#app');
-    setPageMeta(null, state.lang === 'it'
+    const isIt = state.lang === 'it';
+    const { profile, news, publications, posts, topics, social, picks } = state.data;
+
+    setPageMeta(null, isIt
       ? 'Dottorando in Informatica all\'Università di Pisa. Compressione lossless, algoritmi su stringhe e Large Language Models.'
       : 'PhD Student in Computer Science at the University of Pisa. Lossless compression, string algorithms and Large Language Models.');
 
-    // Latest post (first by date desc)
-    const posts = (state.data.posts || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    const latest = posts[0] || null;
+    // — data prep —
+    const sortedNews   = (news || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const latestNews   = sortedNews.slice(0, 3);
+    // H8.7: first 2 publications in original JSON order (same as Research)
+    const recentPubs   = (publications || []).slice(0, 2);
+    const sortedPosts  = (posts || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const latestPosts  = sortedPosts.slice(0, 2); // 2 posts
+    const latestAlbum  = (picks?.albums || []).slice().sort((a, b) => (b.week||'').localeCompare(a.week||''))[0] || null;
+    const latestBook   = (picks?.books  || []).slice().sort((a, b) => (b.week||'').localeCompare(a.week||''))[0] || null;
 
-    // Singolare: "Ultimo post" / "Latest post"
-    const latestTitle = state.i18n?.home?.latestTitle || (state.lang === 'it' ? 'Ultimo post' : 'Latest post');
+    // — social buttons —
+    const SOCIAL_ORDER = ['cv', 'scholar', 'arxiv', 'orcid', 'linkedin', 'github', 'email'];
+    const SOCIAL_CLASS = { cv:' rs-btn--doc', scholar:' rs-btn--doc', arxiv:' rs-btn--doc',
+                           orcid:' rs-btn--doc', linkedin:' rs-btn--doc', github:' rs-btn--code', email:' rs-btn--act' };
+    const socialMap = {};
+    (social || []).forEach(s => { socialMap[s.id] = s; });
+    const socialBtns = SOCIAL_ORDER.map(id => {
+      if (id === 'cv') return `<a class="rs-btn rs-btn--doc" href="/cv">CV</a>`;
+      const s = socialMap[id];
+      if (!s) return '';
+      const target = s.newTab ? ' target="_blank" rel="noopener"' : '';
+      return `<a class="rs-btn${SOCIAL_CLASS[id] || ''}" href="${escAttr(s.href)}"${target}>${esc(s.label)}</a>`;
+    }).join('');
 
-    const formatPostDate = (iso) => {
-      if (!iso) return '';
-      const d = new Date(iso + 'T00:00:00');
-      return isNaN(d.getTime())
-        ? iso
-        : d.toLocaleDateString(state.lang === 'it' ? 'it-IT' : 'en-GB', { year: 'numeric', month: 'short', day: '2-digit' });
+    // — news kind labels (H7.3: code + update added) —
+    const kindLabels = {
+      paper:    isIt ? 'Articolo' : 'Paper',
+      talk:     isIt ? 'Talk'     : 'Talk',
+      workshop: isIt ? 'Workshop' : 'Workshop',
+      school:   isIt ? 'Scuola'   : 'School',
+      award:    isIt ? 'Premio'   : 'Award',
+      code:     isIt ? 'Codice'   : 'Code',
+      update:   isIt ? 'Novità'   : 'Update',
+      travel:   isIt ? 'Viaggio'  : 'Travel',
+      teaching: isIt ? 'Didattica': 'Teaching',
     };
 
-    const dateStr = latest?.date ? formatPostDate(latest.date) : '';
+    // — cite opts (same as Research) —
+    const r = state.i18n?.research || {};
+    const citeBtnLbl  = r.cite?.button      || (isIt ? 'Cita' : 'Cite');
+    const citeBib     = r.cite?.copyBibtex  || 'Copy BibTeX';
+    const citeApa     = r.cite?.copyApa     || 'Copy APA';
+    const citePlain   = r.cite?.copyPlain   || 'Copy plain text';
+    const citeDl      = r.cite?.downloadBib || 'Download .bib file';
+    const abstractLbl = r.abstract          || 'Abstract';
+    const copiedLbl   = r.cite?.copied      || (isIt ? 'Copiato!' : 'Copied!');
 
-    const line1 = state.lang === 'it'
-      ? `👨🏻‍🎓 Dottorando in Informatica presso ${profile?.university || 'Università di Pisa'}`
-      : `👨🏻‍🎓 PhD Student in Computer Science at ${profile?.university || 'University of Pisa'}`;
+    // — render rows —
+    const newsHtml  = latestNews.map(item => renderNewsRow(item, { isIt, kindLabels })).join('');
+    // H8.7: compact rows in home (no chips/cite/abstract)
+    const pubsHtml  = recentPubs.map(p => renderPubRowCompact(p, { isIt })).join('');
+    const postsHtml = latestPosts.map(post => renderPostRow(post, { lang: state.lang, tagTypes: (state.data.postTags || {}).types || {} })).join('');
 
-    const line2 = state.lang === 'it'
-      ? `📌 Stanza 304, ${profile?.department || 'Dipartimento di Informatica'}`
-      : `📌 Room 304, ${profile?.department || 'Department of Computer Science'}`;
+    // — pick tiles —
+    const pickTile = (item, kind) => {
+      if (!item) return '';
+      const isAlbum   = kind === 'album';
+      const kindLbl   = isAlbum ? (isIt ? 'Album' : 'Album') : (isIt ? 'Libro' : 'Book');
+      const [cW, cH]  = isAlbum ? [96, 96] : [64, 96];
+      const titleText = pickText(item.title);
+      const noteText  = pickText(item.note);
+      const metaLine  = [pickText(item.artist) || pickText(item.author), item.year].filter(Boolean).join(' · ');
+      const coverHtml = item.cover
+        ? `<img class="rs-pick-cover" src="${escAttr(item.cover)}" alt="${escAttr('Cover of ' + titleText)}" width="${cW}" height="${cH}" loading="lazy" decoding="async">`
+        : `<div class="rs-pick-cover rs-pick-cover--placeholder" style="width:${cW}px;height:${cH}px">${esc((titleText || '?')[0])}</div>`;
+      const titleHtml = item.url
+        ? `<a class="rs-pick-title" href="${escAttr(item.url)}" target="_blank" rel="noopener">${esc(titleText)} <span aria-hidden="true">↗</span></a>`
+        : `<span class="rs-pick-title">${esc(titleText)}</span>`;
+      // H8.8: no border/padding on tile; plain-text label (not chip)
+      return `<div class="rs-pick-tile">
+        ${coverHtml}
+        <div class="rs-pick-info">
+          <span class="rs-pick-label">${esc(kindLbl)}</span>
+          ${titleHtml}
+          ${metaLine ? `<div class="rs-pick-meta pub-meta">${esc(metaLine)}</div>` : ''}
+          ${starsHtml(item.rating, isIt)}
+          ${noteText ? `<div class="rs-pick-note pub-meta">${esc(noteText)}</div>` : ''}
+        </div>
+      </div>`;
+    };
+    const pickTiles = [pickTile(latestAlbum, 'album'), pickTile(latestBook, 'book')].filter(Boolean).join('');
+
+    // — dept link (markdown) —
+    const deptHtml = renderInlineMD(profile?.department || '');
+
+    // — build page (H8.3: statement + btns outside rs-head; H11.1: home-top grid) —
+    app.innerHTML = `
+      <div class="home-top">
+        <div class="home-id">
+          <div class="rs-head">
+            <img class="rs-head-photo" src="assets/img/avatar.webp"
+                 alt="Angelo Nardone"
+                 width="88" height="88">
+            <div class="rs-head-text">
+              <h1>${esc(profile?.name || 'Angelo Nardone')}
+                <small>${esc(isIt
+                  ? `Dottorando in Informatica presso ${profile?.university || 'Università di Pisa'}`
+                  : `PhD Student in Computer Science at ${profile?.university || 'University of Pisa'}`)}</small>
+                ${profile?.room ? `<small>${isIt ? `Stanza ${esc(profile.room)}, ` : `Room ${esc(profile.room)}, `}${deptHtml}</small>` : `<small>${deptHtml}</small>`}
+              </h1>
+            </div>
+          </div>
+          ${profile?.statement ? `<p class="rs-lede">${esc(profile.statement)}</p>` : ''}
+          <div class="rs-head-btns">${socialBtns}</div>
+        </div>
+        ${latestNews.length ? `
+        <div class="home-news">
+          <div class="rs-sec-header">
+            <h2>News</h2>
+            <a class="rs-sec-more" href="/news">${isIt ? 'Tutte le news →' : 'All news →'}</a>
+          </div>
+          <div class="rs-list">${newsHtml}</div>
+        </div>` : ''}
+      </div>
+
+      ${latestPosts.length ? `
+      <section class="rs-sec" id="home-posts">
+        <div class="rs-sec-header">
+          <h2>${isIt ? 'Ultimi post' : 'Latest posts'}</h2>
+          <a class="rs-sec-more" href="/posts">${isIt ? 'Tutti i post →' : 'All posts →'}</a>
+        </div>
+        <div class="rs-list">${postsHtml}</div>
+      </section>` : ''}
+
+      ${recentPubs.length ? `
+      <section class="rs-sec" id="home-pubs">
+        <div class="rs-sec-header">
+          <h2>${isIt ? 'Pubblicazioni recenti' : 'Recent publications'}</h2>
+          <a class="rs-sec-more" href="/research">${isIt ? 'Tutta la ricerca →' : 'All research →'}</a>
+        </div>
+        <div class="rs-list">${pubsHtml}</div>
+      </section>` : ''}
+
+      ${pickTiles ? `
+      <section class="rs-sec" id="home-picks">
+        <div class="rs-sec-header">
+          <h2>${isIt ? 'Questa settimana' : 'This week'}</h2>
+          <a class="rs-sec-more" href="/picks">${isIt ? 'Tutti i consigli →' : 'All picks →'}</a>
+        </div>
+        <div class="rs-picks-grid">${pickTiles}</div>
+      </section>` : ''}
+    `;
+
+    // — event wiring —
+    const ac     = new AbortController();
+    const signal = ac.signal;
+    const copyText = async (text, fbEl) => {
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = Object.assign(document.createElement('textarea'), { value: text });
+          Object.assign(ta.style, { position: 'fixed', top: '-1000px', opacity: '0' });
+          document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+        }
+        if (fbEl) { fbEl.textContent = copiedLbl; setTimeout(() => { fbEl.textContent = ''; }, 2200); }
+      } catch (_) { /* silent */ }
+    };
+
+    // abstract toggles
+    app.addEventListener('click', (e) => {
+      const btn = e.target.closest('.rs-btn--abstract');
+      if (!btn) return;
+      const li  = btn.closest('.res-pub');
+      const abs = li?.querySelector('.res-pub-abstract');
+      if (!abs) return;
+      const open = btn.getAttribute('aria-expanded') === 'true';
+      btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+      abs.hidden = open;
+    }, { signal });
+
+    // cite dropdowns
+    app.addEventListener('click', (e) => {
+      const citeBtnEl = e.target.closest('.rs-btn--cite');
+      if (citeBtnEl) {
+        const wrap = citeBtnEl.closest('.res-cite-wrap');
+        const menu = wrap?.querySelector('.res-cite-menu');
+        if (!menu) return;
+        const isOpen = citeBtnEl.getAttribute('aria-expanded') === 'true';
+        $$('.rs-btn--cite', app).forEach(b => b.setAttribute('aria-expanded', 'false'));
+        $$('.res-cite-menu', app).forEach(m => { m.hidden = true; });
+        if (!isOpen) { citeBtnEl.setAttribute('aria-expanded', 'true'); menu.hidden = false; menu.querySelector('.res-cite-item')?.focus(); }
+        return;
+      }
+      const item = e.target.closest('.res-cite-item');
+      if (item) {
+        const wrap   = item.closest('.res-cite-wrap');
+        const p      = recentPubs[Number(wrap?.dataset.idx)];
+        if (!p) return;
+        const fb     = wrap.closest('.res-pub')?.querySelector('.res-cite-feedback');
+        const action = item.dataset.action;
+        if (action === 'copy-bibtex')  copyText(buildBibtex(p), fb);
+        if (action === 'copy-apa')     copyText(buildAPA(p), fb);
+        if (action === 'copy-plain')   copyText(buildPlain(p), fb);
+        if (action === 'download-bib') {
+          const blob = new Blob([buildBibtex(p)], { type: 'text/plain' });
+          const url  = URL.createObjectURL(blob);
+          const a = Object.assign(document.createElement('a'), {
+            href: url, download: `${(p.title||'ref').toLowerCase().replace(/[^a-z0-9]+/g,'-')}.bib`
+          });
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }
+        wrap.querySelector('.rs-btn--cite')?.setAttribute('aria-expanded', 'false');
+        wrap.querySelector('.res-cite-menu').hidden = true;
+        return;
+      }
+    }, { signal });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.res-cite-wrap')) {
+        $$('.rs-btn--cite', app).forEach(b => b.setAttribute('aria-expanded', 'false'));
+        $$('.res-cite-menu', app).forEach(m => { m.hidden = true; });
+      }
+    }, { signal });
+
+    app.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const openWrap = app.querySelector('.rs-btn--cite[aria-expanded="true"]')?.closest('.res-cite-wrap');
+        if (openWrap) {
+          openWrap.querySelector('.rs-btn--cite').setAttribute('aria-expanded', 'false');
+          openWrap.querySelector('.res-cite-menu').hidden = true;
+          openWrap.querySelector('.rs-btn--cite')?.focus();
+        }
+      }
+    }, { signal });
+
+    app._resCleanup = () => { ac.abort(); app._resCleanup = null; };
+  }
+
+  function renderNews() {
+    const app  = $('#app');
+    const isIt = state.lang === 'it';
+    setPageMeta(
+      isIt ? 'News' : 'News',
+      isIt ? 'Novità su articoli, talk, viaggi, didattica e tutto il resto che merita una riga.'
+           : 'Updates on papers, talks, travel, teaching and everything else worth a line.'
+    );
+
+    const kindLabels = {
+      paper:    isIt ? 'Articolo' : 'Paper',
+      talk:     isIt ? 'Talk'     : 'Talk',
+      workshop: isIt ? 'Workshop' : 'Workshop',
+      school:   isIt ? 'Scuola'   : 'School',
+      award:    isIt ? 'Premio'   : 'Award',
+      code:     isIt ? 'Codice'   : 'Code',
+      update:   isIt ? 'Novità'   : 'Update',
+      travel:   isIt ? 'Viaggio'  : 'Travel',
+      teaching: isIt ? 'Didattica': 'Teaching',
+    };
+
+    const allNews = (state.data.news || []).slice().sort((a, b) => (b.date||'').localeCompare(a.date||''));
+
+    const availTags = [...new Set(allNews.map(i => i.kind || i.tag).filter(Boolean))];
+
+    let activeTag = null;
+    let query     = '';
+
+    const matchNews = (item, q) => {
+      if (!q) return true;
+      const words = nrm(q).split(/\s+/).filter(Boolean);
+      if (!words.length) return true;
+      const d = item.date ? new Date(item.date + 'T00:00:00') : null;
+      const monthName = d && !isNaN(d) ? d.toLocaleString('en-GB', { month: 'long' }) : '';
+      const hay = nrm([
+        item.title, item.description,
+        kindLabels[item.kind || item.tag] || item.kind || item.tag || '',
+        item.date?.slice(0, 4) || '', monthName,
+      ].join(' '));
+      return words.every(w => hay.includes(w));
+    };
+
+    const getYears = (items) => [...new Set(items.map(i => i.date?.slice(0,4)).filter(Boolean))].sort((a,b)=>b-a);
+
+    const buildContent = () => {
+      const byQ     = allNews.filter(i => matchNews(i, query));
+      const filtered = activeTag ? byQ.filter(i => (i.kind || i.tag) === activeTag) : byQ;
+      const years   = getYears(filtered);
+      if (!years.length) {
+        const clearLbl = isIt ? 'Cancella' : 'Clear';
+        const msg = query
+          ? `${isIt ? 'Nessun risultato per' : 'No results for'} "<em>${esc(query)}</em>". <button class="rs-link-btn" data-news-clear type="button">${esc(clearLbl)}</button>`
+          : (isIt ? 'Nessun risultato.' : 'No news found.');
+        return `<p class="rs-no-results">${msg}</p>`;
+      }
+      return years.map(yr => {
+        const items = filtered.filter(i => i.date?.startsWith(yr));
+        return `<div class="res-year-group" data-year="${yr}">
+          <div class="rs-sec-header" style="margin-bottom:.4rem">
+            <h2>${yr}</h2><span class="rs-sec-count">${items.length}</span>
+          </div>
+          <div class="rs-list">${items.map(item => renderNewsRow(item, { isIt, kindLabels })).join('')}</div>
+        </div>`;
+      }).join('');
+    };
+
+    const updateChips = () => {
+      const byQ = allNews.filter(i => matchNews(i, query));
+      const cntMap = {};
+      byQ.forEach(i => { const k = i.kind || i.tag; if (k) cntMap[k] = (cntMap[k]||0)+1; });
+      $$('[data-tag]', app).forEach(btn => {
+        const t = btn.dataset.tag;
+        const cnt = t ? (cntMap[t]||0) : byQ.length;
+        const cntEl = btn.querySelector('.rs-tag-cnt');
+        if (cntEl) cntEl.textContent = cnt;
+        const active = t ? activeTag === t : !activeTag;
+        btn.classList.toggle('res-tag--active', active);
+        btn.setAttribute('aria-pressed', active);
+      });
+    };
+
+    const applyView = () => {
+      updateChips();
+      const content = $('#news-content', app);
+      if (content) content.innerHTML = buildContent();
+    };
+
+    const allLbl = isIt ? 'Tutti' : 'All';
+    const chipHtml = availTags.length ? (() => {
+      const chips = [`<button class="res-tag res-tag--active" data-tag="" aria-pressed="true">${esc(allLbl)} <span class="rs-tag-cnt">${allNews.length}</span></button>`];
+      availTags.forEach(t => {
+        const cnt = allNews.filter(i => (i.kind||i.tag) === t).length;
+        chips.push(`<button class="res-tag" data-tag="${escAttr(t)}" aria-pressed="false">${esc(kindLabels[t]||t)} <span class="rs-tag-cnt">${cnt}</span></button>`);
+      });
+      return `<div class="res-filter-bar" role="group" aria-label="${isIt ? 'Filtra per tipo' : 'Filter by type'}">${chips.join('')}</div>`;
+    })() : '';
+
+    const searchPH = isIt ? 'Cerca nelle news…' : 'Search news…';
 
     app.innerHTML = `
-      <section class="home-simple">
-        <div class="home-simple-head">
-          <div class="home-simple-avatar">
-            <img src="assets/img/personal.jpg" alt="Foto profilo di ${profile?.name || 'Angelo Nardone'}" />
-          </div>
+      <div class="rs-head">
+        <div class="rs-head-text">
+          <a class="rs-back-link" href="/home">← Home</a>
+          <h1>News</h1>
+          <p class="rs-lede">${isIt
+            ? 'Novità su articoli, talk, viaggi, didattica e tutto il resto che merita una riga.'
+            : 'Updates on papers, talks, travel, teaching and everything else worth a line.'}</p>
+        </div>
+      </div>
+      ${renderSearchBar({ inputId: 'newsQ', placeholder: searchPH, clearLabel: isIt ? 'Cancella ricerca' : 'Clear search' })}
+      ${chipHtml}
+      <div id="news-content">${buildContent()}</div>
+    `;
 
-          <h1 class="home-simple-name">${profile?.name || 'Angelo Nardone'}</h1>
+    const ac     = new AbortController();
+    const signal = ac.signal;
 
-          <div class="home-simple-lines">
-            <div class="home-simple-line">${renderInlineMD(line1)}</div>
-            <div class="home-simple-line">${renderInlineMD(line2)}</div>
-          </div>
+    // tag chip clicks
+    app.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tag]');
+      if (btn?.classList.contains('res-tag')) {
+        activeTag = btn.dataset.tag || null;
+        applyView();
+        return;
+      }
+      if (e.target.closest('[data-news-clear]')) {
+        query = '';
+        const inp = $('#newsQ', app);
+        if (inp) inp.value = '';
+        const clr = $('#newsQ-clear', app);
+        if (clr) clr.hidden = true;
+        applyView();
+      }
+    }, { signal });
 
-          <div class="home-social">
-            ${(state.data.social || []).map((s) => socialIcon(s, { mono: true })).join('')}
+    // search input
+    const inp = $('#newsQ', app);
+    const clr = $('#newsQ-clear', app);
+    if (inp) {
+      inp.addEventListener('input', () => {
+        query = inp.value.trim();
+        if (clr) clr.hidden = !query;
+        applyView();
+      }, { signal });
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { query = ''; inp.value = ''; if (clr) clr.hidden = true; applyView(); }
+      }, { signal });
+    }
+    if (clr) {
+      clr.addEventListener('click', () => {
+        query = ''; if (inp) { inp.value = ''; inp.focus(); } clr.hidden = true; applyView();
+      }, { signal });
+    }
+
+    app._resCleanup = () => { ac.abort(); app._resCleanup = null; };
+  }
+
+  function renderPicks() {
+    const app  = $('#app');
+    const isIt = state.lang === 'it';
+    setPageMeta(
+      'Weekly picks',
+      isIt ? 'Ogni settimana consiglio un album e un libro, scelti secondo i miei gusti: cose che per me hanno significato qualcosa o che credo valga la pena condividere.'
+           : 'Each week I recommend an album and a book, chosen to my taste: things that meant something to me, or that I think are worth sharing.'
+    );
+
+    const { picks } = state.data;
+    const albums = (picks?.albums || []).slice().sort((a,b)=>(b.week||'').localeCompare(a.week||''));
+    const books  = (picks?.books  || []).slice().sort((a,b)=>(b.week||'').localeCompare(a.week||''));
+
+    const fmtWeek = (w) => {
+      if (!w) return '';
+      const d = new Date(w + 'T00:00:00');
+      return isNaN(d.getTime()) ? w
+        : fixSept(d.toLocaleDateString(isIt ? 'it-IT' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' }));
+    };
+
+    // H8.9: proper 3-col grid: date | cover | text
+    const pickRowHtml = (item, kind) => {
+      const isAlbum   = kind === 'album';
+      const [cW, cH]  = isAlbum ? [56, 56] : [56, 84];
+      const titleText = pickText(item.title);
+      const noteText  = pickText(item.note);
+      const metaLine  = [pickText(item.artist) || pickText(item.author), item.year].filter(Boolean).join(' · ');
+      const coverHtml = item.cover
+        ? `<img class="rs-pick-cover--sm" src="${escAttr(item.cover)}" alt="${escAttr('Cover of ' + titleText)}" width="${cW}" height="${cH}" loading="lazy" decoding="async">`
+        : `<div class="rs-pick-cover--sm rs-pick-cover--placeholder" style="height:${cH}px">${esc((titleText || '?')[0])}</div>`;
+      const titleHtml = item.url
+        ? `<a class="rs-row-name" href="${escAttr(item.url)}" target="_blank" rel="noopener">${esc(titleText)} <span aria-hidden="true">↗</span></a>`
+        : `<span class="rs-row-name">${esc(titleText)}</span>`;
+      return `<div class="rs-row-item">
+        <div class="rs-row rs-row--pick">
+          <div class="rs-row-date">${esc(fmtWeek(item.week))}</div>
+          ${coverHtml}
+          <div class="rs-pick-row-text">
+            ${titleHtml}
+            ${metaLine ? `<div class="pub-meta">${esc(metaLine)}</div>` : ''}
+            ${starsHtml(item.rating, isIt)}
+            ${noteText ? `<div class="pub-meta rs-row-abstract">${esc(noteText)}</div>` : ''}
           </div>
         </div>
+      </div>`;
+    };
 
-        <section class="home-latest">
-          <div class="home-latest-title">${latestTitle}</div>
+    let activeKind = null; // null=all, 'album', 'book'
+    let query      = '';
 
-          ${latest ? `
-            <a class="home-latest-card" href="/posts/${encodeURIComponent(latest.id)}" aria-label="${latest.title || ''}">
-              ${latest.title ? `<div class="home-latest-posttitle">${latest.title}</div>` : ''}
-              ${latest.abstract ? `<div class="home-latest-abstract">${latest.abstract}</div>` : ''}
-              ${(latest.tags||[]).length ? `
-                <div class="home-latest-tags">
-                  <span class="home-latest-tags-label">${state.lang === 'it' ? 'Tag:' : 'Tags:'}</span>
-                  ${latest.tags.map(t => `<span class="tag">${t}</span>`).join('')}
-                </div>
-              ` : ''}
-              ${dateStr ? `<div class="home-latest-meta">
-                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <rect x="1" y="3" width="14" height="12" rx="2" stroke="currentColor" stroke-width="1.4"/>
-                  <line x1="1" y1="7" x2="15" y2="7" stroke="currentColor" stroke-width="1.4"/>
-                  <line x1="5" y1="1" x2="5" y2="5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                  <line x1="11" y1="1" x2="11" y2="5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                </svg>
-                ${dateStr}
-              </div>` : ''}
-            </a>
-          ` : `
-            <div class="pub-meta">${state.lang === 'it' ? 'Nessun post disponibile.' : 'No posts available.'}</div>
-          `}
-        </section>
+    const matchPick = (item, kind, q) => {
+      if (!q) return true;
+      const words = nrm(q).split(/\s+/).filter(Boolean);
+      if (!words.length) return true;
+      const hay = nrm([
+        pickText(item.title), pickText(item.artist) || pickText(item.author),
+        pickText(item.note), item.year,
+        kind === 'album' ? 'album' : 'book libro',
+      ].join(' '));
+      return words.every(w => hay.includes(w));
+    };
+
+    const legalNote = `<p class="rs-pick-legal pub-meta">${esc(isIt
+      ? 'Le copertine sono mostrate a bassa risoluzione a scopo illustrativo; tutti i diritti appartengono ai rispettivi proprietari.'
+      : 'Cover images are shown at low resolution for reference; all rights belong to their owners.')}</p>`;
+
+    const noResHtml = (q) => {
+      const clearLbl = isIt ? 'Cancella' : 'Clear';
+      const msg = q
+        ? `${isIt ? 'Nessun risultato per' : 'No results for'} "<em>${esc(q)}</em>". <button class="rs-link-btn" data-picks-clear type="button">${esc(clearLbl)}</button>`
+        : (isIt ? 'Nessun risultato.' : 'No results.');
+      return `<p class="rs-no-results">${msg}</p>`;
+    };
+
+    const buildPicksContent = () => {
+      const fA = albums.filter(a => matchPick(a, 'album', query));
+      const fB = books.filter(b => matchPick(b, 'book', query));
+
+      const showA = activeKind !== 'book';
+      const showB = activeKind !== 'album';
+      const visA  = showA ? fA : [];
+      const visB  = showB ? fB : [];
+
+      // Update chip counts in-place
+      $$('[data-kind]', app).forEach(btn => {
+        const k   = btn.dataset.kind;
+        const cnt = k === 'album' ? fA.length : k === 'book' ? fB.length : fA.length + fB.length;
+        const cntEl = btn.querySelector('.rs-tag-cnt');
+        if (cntEl) cntEl.textContent = cnt;
+        const active = k ? activeKind === k : !activeKind;
+        btn.classList.toggle('res-tag--active', active);
+        btn.setAttribute('aria-pressed', active);
+      });
+
+      const albumsSec = $('#picks-albums', app);
+      const booksSec  = $('#picks-books',  app);
+
+      if (albumsSec) {
+        albumsSec.hidden = !showA;
+        const list = albumsSec.querySelector('.rs-list');
+        if (list) list.innerHTML = visA.length ? visA.map(a => pickRowHtml(a,'album')).join('') : noResHtml(query);
+        const cnt = albumsSec.querySelector('.rs-sec-count');
+        if (cnt) cnt.textContent = visA.length;
+      }
+      if (booksSec) {
+        booksSec.hidden = !showB;
+        const list = booksSec.querySelector('.rs-list');
+        if (list) list.innerHTML = visB.length ? visB.map(b => pickRowHtml(b,'book')).join('') : noResHtml(query);
+        const cnt = booksSec.querySelector('.rs-sec-count');
+        if (cnt) cnt.textContent = visB.length;
+      }
+    };
+
+    const aCount = albums.length;
+    const bCount = books.length;
+
+    const albumLbl = isIt ? 'Album'  : 'Albums';
+    const bookLbl  = isIt ? 'Libri'  : 'Books';
+    const allLbl   = isIt ? 'Tutti'  : 'All';
+
+    const picksChips = `<div class="res-filter-bar" role="group" aria-label="${isIt ? 'Filtra' : 'Filter'}">
+      <button class="res-tag res-tag--active" data-kind="" aria-pressed="true">${esc(allLbl)} <span class="rs-tag-cnt">${aCount + bCount}</span></button>
+      <button class="res-tag" data-kind="album" aria-pressed="false">${esc(albumLbl)} <span class="rs-tag-cnt">${aCount}</span></button>
+      <button class="res-tag" data-kind="book"  aria-pressed="false">${esc(bookLbl)} <span class="rs-tag-cnt">${bCount}</span></button>
+    </div>`;
+
+    const searchPH = isIt ? 'Cerca album e libri…' : 'Search albums and books…';
+
+    app.innerHTML = `
+      <div class="rs-head">
+        <div class="rs-head-text">
+          <a class="rs-back-link" href="/home">← Home</a>
+          <h1>Weekly picks</h1>
+          <p class="rs-lede">${isIt
+            ? 'Ogni settimana consiglio un album e un libro, scelti secondo i miei gusti: cose che per me hanno significato qualcosa o che credo valga la pena condividere.'
+            : 'Each week I recommend an album and a book, chosen to my taste: things that meant something to me, or that I think are worth sharing.'}</p>
+        </div>
+      </div>
+      ${renderSearchBar({ inputId: 'picksQ', placeholder: searchPH, clearLabel: isIt ? 'Cancella ricerca' : 'Clear search' })}
+      ${picksChips}
+      <section id="picks-albums" class="rs-sec">
+        <div class="rs-sec-header">
+          <h2>${esc(albumLbl)}</h2><span class="rs-sec-count">${aCount}</span>
+        </div>
+        <div class="rs-list">${aCount ? albums.map(a => pickRowHtml(a,'album')).join('') : noResHtml('')}</div>
       </section>
+      <section id="picks-books" class="rs-sec">
+        <div class="rs-sec-header">
+          <h2>${esc(bookLbl)}</h2><span class="rs-sec-count">${bCount}</span>
+        </div>
+        <div class="rs-list">${bCount ? books.map(b => pickRowHtml(b,'book')).join('') : noResHtml('')}</div>
+      </section>
+      ${legalNote}
     `;
+
+    const ac     = new AbortController();
+    const signal = ac.signal;
+
+    // kind chip clicks
+    app.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-kind]');
+      if (btn?.classList.contains('res-tag')) {
+        activeKind = btn.dataset.kind || null;
+        buildPicksContent();
+        return;
+      }
+      if (e.target.closest('[data-picks-clear]')) {
+        query = '';
+        const inp = $('#picksQ', app);
+        if (inp) inp.value = '';
+        const clr = $('#picksQ-clear', app);
+        if (clr) clr.hidden = true;
+        buildPicksContent();
+      }
+    }, { signal });
+
+    // search input
+    const inp = $('#picksQ', app);
+    const clr = $('#picksQ-clear', app);
+    if (inp) {
+      inp.addEventListener('input', () => {
+        query = inp.value.trim();
+        if (clr) clr.hidden = !query;
+        buildPicksContent();
+      }, { signal });
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { query = ''; inp.value = ''; if (clr) clr.hidden = true; buildPicksContent(); }
+      }, { signal });
+    }
+    if (clr) {
+      clr.addEventListener('click', () => {
+        query = ''; if (inp) { inp.value = ''; inp.focus(); } clr.hidden = true; buildPicksContent();
+      }, { signal });
+    }
+
+    app._resCleanup = () => { ac.abort(); app._resCleanup = null; };
   }
 
   async function renderAbout() {
@@ -876,100 +1908,200 @@
            : 'About Angelo Nardone: background, research interests and contact information.'
     );
 
-    const pageTitle  = state.i18n?.aboutPage?.title    || (isIt ? 'Chi sono' : 'About me');
-    const intro      = state.i18n?.aboutPage?.intro     || '';
-    const pathTitle  = state.i18n?.aboutPage?.pathTitle || (isIt ? 'Formazione ed esperienza' : 'Education and experience');
+    const pageTitle = isIt ? 'Chi sono' : 'About me';
 
-    const mdPath = `data/about_me.${state.lang}.md`;
+    // markdown body
     let bodyHtml = '';
     try {
-      const md = await fetch(mdPath).then(r => r.text());
+      const md = await fetch(`data/about_me.${state.lang}.md`).then(r => r.text());
       bodyHtml = (await renderMarkdown(md)).bodyHtml;
     } catch (e) {
-      bodyHtml = `<p class="pub-meta">${isIt ? 'Impossibile caricare la pagina About me.' : 'Unable to load the About me page.'}</p>`;
+      bodyHtml = `<p>${isIt ? 'Impossibile caricare il testo.' : 'Unable to load text.'}</p>`;
     }
 
-    // --- build timeline ---
-    const ongoingLabel = isIt ? 'in corso' : 'ongoing';
-    const sortByToDesc = (a, b) => (b.to || '9999').localeCompare(a.to || '9999');
-    const eduItems = (state.data.education  || []).slice().sort(sortByToDesc);
-    const expItems = (state.data.experience || []).slice().sort(sortByToDesc);
+    const esc     = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const escAttr = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
-    // merge education (kind=edu) + experience (kind=exp), sort by `to` desc
-    const allItems = [
-      ...eduItems.map(x => ({ ...x, _kind: 'edu' })),
-      ...expItems.map(x => ({ ...x, _kind: 'exp' })),
-    ].sort(sortByToDesc);
+    const profile = state.data.profile || {};
+    const social  = state.data.social  || [];
+    const edu     = (state.data.education || []).slice(0, 3);
+    const topics  = state.data.topics  || [];
 
-    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    // email
+    const emailEntry = social.find(s => s.id === 'email');
+    const email = emailEntry ? (emailEntry.href || '').replace('mailto:', '') : '';
 
-    const monthShort = (ym) => {
-      const d = new Date(`${ym}-01`);
-      return isNaN(d) ? ym : d.toLocaleDateString(isIt ? 'it-IT' : 'en-GB', { month: 'short' });
+    // department markdown link → HTML
+    const deptHtml = renderInlineMD(profile.department || '');
+
+    // profile buttons: 5 specific entries in fixed order
+    const PROFILE_ORDER     = ['orcid', 'scholar', 'arxiv', 'github', 'linkedin'];
+    const PROFILE_BTN_CLASS = {
+      orcid: 'rs-btn--doc', scholar: 'rs-btn--doc', arxiv: 'rs-btn--doc',
+      github: 'rs-btn--code', linkedin: 'rs-btn--event',
     };
-    const formatPeriod = (from, to) => {
-      const isOngo = !to || to === 'Present' || to === 'present';
-      const nowLabel = isIt ? 'in corso' : 'ongoing';
-      if (from && from.length === 7 && from[4] === '-') {
-        // YYYY-MM format (experience)
-        const fMon = monthShort(from);
-        const fromY = from.slice(0, 4);
-        if (isOngo) return `${fMon} ${fromY} –\n${nowLabel}`;
-        const tMon = monthShort(to);
-        const toY  = to.slice(0, 4);
-        if (fromY === toY) return `${fMon} – ${tMon}\n${fromY}`;
-        return `${fMon} ${fromY} –\n${tMon} ${toY}`;
+    const profileBtns = PROFILE_ORDER.map(id => {
+      const item = social.find(s => s.id === id);
+      if (!item || !item.href) return '';
+      return `<a class="rs-btn rs-btn--sm ${PROFILE_BTN_CLASS[id]}" href="${escAttr(item.href)}" target="_blank" rel="noopener">${esc(item.label)}</a>`;
+    }).filter(Boolean).join('');
+
+    // research interest chips (display only, no link)
+    const TOPIC_KEYS = ['Lossless compression', 'Algorithms', 'Data structures', 'Information retrieval'];
+    const topicChips = TOPIC_KEYS.map(key => {
+      const t = topics.find(x => x.key === key);
+      return `<span class="rs-chip">${esc(t ? t.label : key)}</span>`;
+    }).join('');
+
+    // education rows for "In breve / At a glance"
+    const extractEduAbbr = (type) => { const m = type.match(/\(([^)]+)\)/); return m ? m[1] : type; };
+    const buildEduTitle  = (type, title) => {
+      const m = type.match(/^Laurea\s+(\S+)/i);
+      if (m) return `Laurea ${m[1].toLowerCase()} in ${title}`;
+      return title;
+    };
+    const eduTagClass = (abbr) => {
+      if (abbr === 'Ph.D.') return 'rs-cv-type-phd';
+      if (/^LM/i.test(abbr)) return 'rs-cv-type-msc';
+      if (/^L-/i.test(abbr)) return 'rs-cv-type-bsc';
+      return '';
+    };
+    const fmtEduPeriod = (from, to) => {
+      const toStr = (!to || to === 'Present') ? (isIt ? 'oggi' : 'present') : to;
+      return `${from} – ${toStr}`;
+    };
+    // H38.4: short titles (never from data to avoid "– Curriculum Artificial Intelligence")
+    const shortEduTitle = (abbr, type, title) => {
+      if (isIt) {
+        if (abbr === 'Ph.D.') return 'Dottorato in Informatica';
+        if (/^LM/i.test(abbr)) return 'Laurea magistrale in Informatica';
+        if (/^L-/i.test(abbr)) return 'Laurea triennale in Matematica';
+      } else {
+        if (abbr === 'Ph.D.') return 'Ph.D. in Computer Science';
+        if (/^LM/i.test(abbr)) return "Master's Degree in Computer Science";
+        if (/^L-/i.test(abbr)) return "Bachelor's Degree in Mathematics";
       }
-      // year-only format (education)
-      const fromY = String(from || '').slice(0, 4);
-      const toY   = isOngo ? nowLabel : String(to || '').slice(0, 4);
-      if (!fromY) return toY;
-      if (fromY === toY) return fromY;
-      return `${fromY} –\n${toY}`;
+      return buildEduTitle(type || '', title || '');
     };
+    const eduRowsHtml = edu.map(e => {
+      const abbr      = extractEduAbbr(e.type || '');
+      const tagCls    = eduTagClass(abbr);
+      const tagHtml   = tagCls ? `<span class="rs-news-kind ${tagCls}">${esc(abbr)}</span>` : '';
+      const dispTitle = shortEduTitle(abbr, e.type, e.title);
+      return `
+        <div class="rs-row-item">
+          <div class="rs-row rs-row--cv rs-row--no-hover">
+            <div class="rs-row-date">${esc(fmtEduPeriod(e.from, e.to))}</div>
+            <div class="rs-row-main">
+              <div class="rs-row-title">
+                <span class="rs-row-name">${esc(dispTitle)}</span>
+                ${tagHtml}
+              </div>
+            </div>
+            <div></div>
+          </div>
+        </div>`;
+    }).join('');
 
-    const timelineItem = (x) => {
-      const kind   = x._kind;
-      const period = formatPeriod(x.from, x.to);
-      const inst   = esc(x.institution || x.company || '');
-      const city   = esc(x.city || '');
-      const tag    = esc(x.type || (kind === 'edu' ? (isIt ? 'Formazione' : 'Education') : (isIt ? 'Esperienza' : 'Experience')));
-      const topic  = x.topic     ? `<p class="path-tl-detail"><em>${esc(x.topic)}</em></p>` : '';
-      const grade  = x.finalGrade ? `<p class="path-tl-detail"><strong>${esc(isIt ? 'Voto: ' : 'Grade: ')}</strong>${esc(x.finalGrade)}</p>` : '';
-      const thesis = x.thesis    ? `<p class="path-tl-detail"><em>${esc(isIt ? 'Tesi: ' : 'Thesis: ')}${esc(x.thesis)}</em></p>` : '';
-      const sup    = x.supervisor ? `<p class="path-tl-detail">${esc(isIt ? 'Supervisore: ' : 'Supervisor: ')}${renderInlineMD(x.supervisor)}</p>` : '';
-
-      return `<li class="path-tl-item path-tl-item--${kind}">
-        <div class="path-tl-period">${esc(period)}</div>
-        <div class="path-tl-dot"></div>
-        <div class="path-tl-content">
-          <span class="path-tl-tag path-tl-tag--${kind}">${tag}</span>
-          <p class="path-tl-title">${esc(x.title || '')}</p>
-          ${inst ? `<p class="path-tl-sub">${inst}${city ? ' · ' + city : ''}</p>` : ''}
-          ${topic}${grade}${thesis}${sup}
-        </div>
-      </li>`;
-    };
+    // labels
+    const lblPresentation = isIt ? 'Presentazione'        : 'Introduction';
+    const lblResearch     = isIt ? 'Interessi di ricerca' : 'Research interests';
+    const lblGlance       = isIt ? 'In breve'             : 'At a glance';
+    const lblResearchLink = isIt
+      ? 'Pubblicazioni, talk e software nella pagina Ricerca →'
+      : 'Publications, talks and software on the Research page →';
+    const lblCvLink   = isIt ? 'Percorso completo nel CV →' : 'Full path in the CV →';
+    const lblOffice   = isIt ? 'Ufficio'   : 'Office';
+    const lblEmail    = isIt ? 'Email'     : 'Email';
+    const lblProfiles = isIt ? 'Profili'   : 'Profiles';
+    const lblCopy     = isIt ? 'Copia'     : 'Copy';
+    const lblWrite    = isIt ? 'Scrivi'    : 'Write';
+    const lblRole     = isIt ? 'Dottorando in Informatica' : 'PhD student in Computer Science';
+    const roomLabel   = isIt ? 'Stanza' : 'Room';
 
     app.innerHTML = `
-      ${pageHeaderHTML(pageTitle, intro)}
-      <section class="section aboutme markdown-body">
-        ${bodyHtml}
-      </section>
-      <section class="section" id="path">
-        <h2 class="path-section-title">${esc(pathTitle)}</h2>
-        <ul class="path-tl">
-          ${allItems.map(timelineItem).join('')}
-        </ul>
-      </section>
-    `;
+      ${pageHeaderHTML(pageTitle, state.i18n?.aboutPage?.intro || '')}
+      <div class="about-layout">
+        <aside class="about-card">
+          <img src="assets/img/personal.webp" alt="${escAttr(profile.name || 'Angelo Nardone')}" class="about-card-photo">
+          <div class="about-card-name">
+            <div class="about-card-fullname">${esc(profile.name || '')}</div>
+            <div class="about-card-role">${esc(lblRole)}<br>${esc(profile.university || '')}</div>
+          </div>
+          <div class="about-card-blocks">
+            <div class="about-block">
+              <div class="about-block-label">${esc(lblOffice)}</div>
+              <div class="about-block-dept">${deptHtml}</div>
+              <div class="about-block-room">${esc(roomLabel)} ${esc(profile.room || '')}</div>
+            </div>
+            <div class="about-block">
+              <div class="about-block-label">${esc(lblEmail)}</div>
+              <div class="about-email-addr">${esc(email)}</div>
+              <div class="about-email-btns">
+                <button class="rs-btn rs-btn--act rs-btn--sm about-copy-btn" data-email="${escAttr(email)}" aria-live="polite">${esc(lblCopy)}</button>
+                <a class="rs-btn rs-btn--act rs-btn--sm" href="mailto:${escAttr(email)}">${esc(lblWrite)}</a>
+              </div>
+            </div>
+            <div class="about-block">
+              <div class="about-block-label">${esc(lblProfiles)}</div>
+              <div class="about-profiles">${profileBtns}</div>
+            </div>
+          </div>
+        </aside>
+        <div class="about-main">
+          <section class="rs-sec">
+            <div class="rs-sec-header"><h2>${esc(lblPresentation)}</h2></div>
+            <div class="about-prose">${bodyHtml}</div>
+          </section>
+          <section class="rs-sec">
+            <div class="rs-sec-header"><h2>${esc(lblResearch)}</h2></div>
+            <div class="about-topics">${topicChips}</div>
+            <p class="about-link-line"><a href="/research" class="about-link-red">${esc(lblResearchLink)}</a></p>
+          </section>
+          <section class="rs-sec">
+            <div class="rs-sec-header"><h2>${esc(lblGlance)}</h2></div>
+            <div class="rs-list about-glance">${eduRowsHtml}</div>
+            <p class="about-link-line"><a href="/cv" class="about-link-red">${esc(lblCvLink)}</a></p>
+          </section>
+        </div>
+      </div>`;
 
-    renderMath($('.section.aboutme', app));
+    // copy email to clipboard
+    const copyBtn = app.querySelector('.about-copy-btn');
+    if (copyBtn) {
+      const copiedLabel   = isIt ? 'Copiato' : 'Copied';
+      const originalLabel = copyBtn.textContent;
+      copyBtn.addEventListener('click', () => {
+        const emailAddr = copyBtn.dataset.email;
+        const done = () => {
+          copyBtn.textContent = copiedLabel;
+          setTimeout(() => { copyBtn.textContent = originalLabel; }, 1500);
+        };
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(emailAddr).then(done).catch(() => {
+            const inp = document.createElement('input');
+            inp.value = emailAddr; document.body.appendChild(inp); inp.select();
+            document.execCommand('copy'); document.body.removeChild(inp); done();
+          });
+        } else {
+          const inp = document.createElement('input');
+          inp.value = emailAddr; document.body.appendChild(inp); inp.select();
+          document.execCommand('copy'); document.body.removeChild(inp); done();
+        }
+      });
+    }
 
-    // scroll to #path if URL says so
-    if (location.hash === '#path') {
-      requestAnimationFrame(() => {
-        document.getElementById('path')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // SPA routing for internal links in prose (e.g., /picks)
+    const prose = app.querySelector('.about-prose');
+    if (prose) {
+      prose.addEventListener('click', (e) => {
+        const a = e.target.closest('a[href]');
+        if (!a) return;
+        const href = a.getAttribute('href');
+        if (href && href.startsWith('/') && !href.startsWith('//')) {
+          e.preventDefault();
+          navigate(href);
+        }
       });
     }
   }
@@ -978,9 +2110,9 @@
     // ISO YYYY-MM-DD -> locale
     if (!iso) return '';
     const d = new Date(iso + 'T00:00:00');
-    return isNaN(d.getTime()) ? iso : d.toLocaleDateString(state.lang === 'it' ? 'it-IT' : 'en-GB', {
+    return isNaN(d.getTime()) ? iso : fixSept(d.toLocaleDateString(state.lang === 'it' ? 'it-IT' : 'en-GB', {
       year: 'numeric', month: 'short', day: '2-digit'
-    });
+    }));
   }
 
   function collectAllTags(posts) {
@@ -990,259 +2122,163 @@
   }
 
   function renderPosts() {
-    const app = $('#app');
+    const app  = $('#app');
+    const isIt = state.lang === 'it';
     setPageMeta(
-      state.lang === 'it' ? 'Post' : 'Posts',
-      state.lang === 'it'
+      isIt ? 'Post' : 'Posts',
+      isIt
         ? 'Note tecniche, resoconti di conferenze e articoli di divulgazione sulla compressione dati e gli algoritmi.'
         : 'Technical notes, conference reports and explainers on data compression and algorithms.'
     );
 
-    const POSTS_PER_PAGE = 5;
+    const pageTitle  = state.i18n?.postsPage?.title || (isIt ? 'Post' : 'Posts');
+    const intro      = state.i18n?.postsPage?.intro || '';
+    const allLbl     = state.i18n?.postsPage?.allTags || (isIt ? 'Tutti' : 'All');
+    const emptyLabel = state.i18n?.postsPage?.noItems || (isIt ? 'Nessun post trovato.' : 'No posts found.');
+    const searchPH   = isIt ? 'Cerca nei post…' : 'Search posts…';
+    const clearLbl   = isIt ? 'Cancella ricerca' : 'Clear search';
 
-    const pageTitle = state.i18n?.postsPage?.title || 'Posts';
-    const intro = state.i18n?.postsPage?.intro || '';
-    const filterLabel = state.i18n?.postsPage?.filterByTag || (state.lang === 'it' ? 'Filtra per tag' : 'Filter by tag');
-    const allTagsLabel = state.i18n?.postsPage?.allTags || (state.lang === 'it' ? 'Tutti' : 'All');
-    const emptyLabel = state.i18n?.postsPage?.noItems || (state.lang === 'it' ? 'Nessun post trovato.' : 'No posts found.');
-    const minReadLabel = state.lang === 'it' ? 'min di lettura' : 'min read';
-    const tagsLabel = state.lang === 'it' ? 'Tag:' : 'Tags:';
+    const posts    = (state.data.posts || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const tagTypes = (state.data.postTags || {}).types || {};
+    const allTags  = collectAllTags(posts);
 
-    const posts = (state.data.posts || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const tagCnt    = (t) => posts.filter(p => (p.tags || []).includes(t)).length;
+    const tagCounts  = Object.fromEntries(allTags.map(t => [t, tagCnt(t)]));
+    const sortedTags = [...allTags].sort((a, b) => (tagCounts[b] || 0) - (tagCounts[a] || 0));
+    const shownTags  = sortedTags.slice(0, 5);
+    const hiddenTags = sortedTags.slice(5);
+    const moreTagsLbl  = (n) => isIt ? `Altri tag (${n})` : `More tags (${n})`;
+    const fewerTagsLbl = () => isIt ? 'Meno tag' : 'Fewer tags';
 
-    const allTags = collectAllTags(posts);
+    const chipHtml = `<div class="res-filter-bar" role="group" aria-label="${isIt ? 'Filtra per tag' : 'Filter by tag'}">
+      <div class="res-tags-row" id="postsFilterRow">
+        <button class="res-tag res-tag--active" data-tag="" aria-pressed="true">${esc(allLbl)} <span class="rs-tag-cnt">${posts.length}</span></button>
+        ${shownTags.map(t => `<button class="res-tag" data-tag="${escAttr(t)}" aria-pressed="false">${esc(t)} <span class="rs-tag-cnt">${tagCounts[t]}</span></button>`).join('')}
+        ${hiddenTags.length ? `<button class="res-tag" id="postsMoreTags" aria-expanded="false" data-tag-more="1">${esc(moreTagsLbl(hiddenTags.length))}</button>` : ''}
+        ${hiddenTags.map(t => `<button class="res-tag" data-tag="${escAttr(t)}" aria-pressed="false" hidden>${esc(t)} <span class="rs-tag-cnt">${tagCounts[t]}</span></button>`).join('')}
+      </div>
+    </div>`;
+
+    let activeTag = null;
+    let query     = '';
+
+    const matchPost = (p, q) => {
+      if (!q) return true;
+      const words = nrm(q).split(/\s+/).filter(Boolean);
+      if (!words.length) return true;
+      const hay = nrm([p.title, p.abstract, ...(p.tags || [])].join(' '));
+      return words.every(w => hay.includes(w));
+    };
+
+    const getYears = (items) => [...new Set(items.map(i => i.date?.slice(0,4)).filter(Boolean))].sort((a,b) => b-a);
+
+    const buildContent = () => {
+      const byQ      = posts.filter(p => matchPost(p, query));
+      const filtered = activeTag ? byQ.filter(p => (p.tags||[]).includes(activeTag)) : byQ;
+      if (!filtered.length) {
+        const hasFilter = activeTag || query;
+        const clearBtn  = hasFilter ? ` <button class="rs-link-btn" data-posts-clear type="button">${isIt ? 'Cancella' : 'Clear'}</button>` : '';
+        return `<p class="rs-no-results">${esc(emptyLabel)}${clearBtn}</p>`;
+      }
+      const years = getYears(filtered);
+      return years.map(yr => {
+        const items = filtered.filter(p => p.date?.startsWith(yr));
+        return `<div class="res-year-group" data-year="${yr}">
+          <div class="rs-sec-header" style="margin-bottom:.4rem">
+            <h2>${yr}</h2><span class="rs-sec-count">${items.length}</span>
+          </div>
+          <div class="rs-list">${items.map(p => renderPostRow(p, { lang: state.lang, tagTypes })).join('')}</div>
+        </div>`;
+      }).join('');
+    };
+
+    const updateChips = () => {
+      const byQ = posts.filter(p => matchPost(p, query));
+      const cntMap = {};
+      allTags.forEach(t => { cntMap[t] = byQ.filter(p => (p.tags||[]).includes(t)).length; });
+      $$('[data-tag]', app).forEach(btn => {
+        const t   = btn.dataset.tag;
+        const cnt = t ? (cntMap[t] || 0) : byQ.length;
+        const cntEl = btn.querySelector('.rs-tag-cnt');
+        if (cntEl) cntEl.textContent = cnt;
+        const active = t ? activeTag === t : !activeTag;
+        btn.classList.toggle('res-tag--active', active);
+        btn.setAttribute('aria-pressed', active);
+      });
+    };
+
+    const applyView = () => {
+      updateChips();
+      const content = $('#posts-content', app);
+      if (content) content.innerHTML = buildContent();
+    };
 
     app.innerHTML = `
-      ${pageHeaderHTML(pageTitle, intro)}
-
-      <section class="section posts-section">
-        <div class="posts-list-header">
-          <div class="posts-list-header-row">
-            <span class="posts-count" id="postsCount"></span>
-            <div class="posts-filter">
-              <button class="filter-toggle" id="filterToggle" aria-expanded="false">
-                <svg class="filter-toggle-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true" width="13" height="13">
-                  <line x1="2" y1="4" x2="14" y2="4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                  <line x1="4" y1="8" x2="12" y2="8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                  <line x1="6" y1="12" x2="10" y2="12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                </svg>
-                <span class="filter-toggle-text">${filterLabel}</span>
-                <span class="filter-toggle-sep">·</span>
-                <span class="filter-toggle-value" id="filterValue">${allTagsLabel}</span>
-                <svg class="filter-toggle-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true" width="12" height="12">
-                  <polyline points="4,6 8,10 12,6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-              </button>
-            </div>
-          </div>
-          <div class="tag-chips" id="tagChips">
-            <button class="tag-chip tag-chip--active" data-tag="">${allTagsLabel}</button>
-            ${allTags.map(t => `<button class="tag-chip" data-tag="${t}">${t}</button>`).join('')}
-          </div>
+      <div class="rs-head">
+        <div class="rs-head-text">
+          <h1>${esc(pageTitle)}</h1>
+          ${intro ? `<p class="rs-lede">${esc(intro)}</p>` : ''}
         </div>
-        <div id="postsList"></div>
-      </section>
-
-      <div class="posts-pagination" id="postsPagination"></div>
+      </div>
+      ${renderSearchBar({ inputId: 'postsQ', placeholder: searchPH, clearLabel: clearLbl })}
+      ${chipHtml}
+      <div id="posts-content">${buildContent()}</div>
     `;
 
-    const listEl = $('#postsList');
-    const paginationEl = $('#postsPagination');
+    const ac     = new AbortController();
+    const signal = ac.signal;
 
-    let currentPage = 1;
-    let currentItems = posts;
-
-    const renderPage = (items, page, readingMinutes = {}) => {
-      const total = items.length;
-      const totalPages = Math.ceil(total / POSTS_PER_PAGE);
-      const start = (page - 1) * POSTS_PER_PAGE;
-      const slice = items.slice(start, start + POSTS_PER_PAGE);
-
-      listEl.innerHTML = total
-        ? slice.map((p, idx) => {
-            const dateStr = formatPostDate(p.date);
-            const tags = Array.isArray(p.tags) ? p.tags : [];
-            const mins = readingMinutes[p.id] || 1;
-            const isLast = idx === slice.length - 1;
-
-            const href = `/posts/${encodeURIComponent(p.id)}`;
-
-            return `
-              <article class="post-flat-item${isLast ? ' post-flat-item--last' : ''}${p.image ? ' post-flat-item--hasimg' : ''}"
-                       role="link"
-                       tabindex="0"
-                       aria-label="${p.title || ''}">
-
-                <div class="post-flat-inner">
-                  <div class="post-flat-content">
-                    <a class="post-flat-link" href="${href}" tabindex="-1" aria-hidden="true">
-                      ${p.title ? `<h2 class="post-flat-title">${p.title}</h2>` : ''}
-                    </a>
-
-                    ${p.abstract ? `<p class="post-flat-abstract">${p.abstract}</p>` : ''}
-
-                    ${tags.length ? `
-                      <div class="post-flat-tags">
-                        <span class="post-flat-tags-label">${tagsLabel}</span>
-                        ${tags.map(t => `<span class="tag">${t}</span>`).join('')}
-                      </div>
-                    ` : ''}
-
-                    <div class="post-flat-meta">
-                      ${dateStr ? `<span class="post-flat-date">
-                        <svg class="post-flat-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                          <rect x="1" y="3" width="14" height="12" rx="2" stroke="currentColor" stroke-width="1.4"/>
-                          <line x1="1" y1="7" x2="15" y2="7" stroke="currentColor" stroke-width="1.4"/>
-                          <line x1="5" y1="1" x2="5" y2="5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                          <line x1="11" y1="1" x2="11" y2="5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                        </svg>
-                        ${dateStr}
-                      </span>` : ''}
-                      <span class="post-flat-readtime">
-                        <svg class="post-flat-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                          <circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.4"/>
-                          <line x1="8" y1="5" x2="8" y2="8.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                          <line x1="8" y1="8.5" x2="10.5" y2="10.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-                        </svg>
-                        ${mins} ${minReadLabel}
-                      </span>
-                    </div>
-                  </div>
-
-                  ${p.image ? `
-                    <div class="post-flat-thumb">
-                      <img src="${p.image}" alt="${p.title || ''}" loading="lazy" />
-                    </div>
-                  ` : ''}
-                </div>
-              </article>
-            `;
-          }).join('')
-        : `<p class="pub-meta">${emptyLabel}</p>`;
-
-      const countEl = $('#postsCount');
-      if (countEl) countEl.textContent = `${total} ${total === 1 ? 'post' : 'posts'}`;
-
-      // Pagination
-      if (totalPages > 1) {
-        const prevDisabled = page <= 1;
-        const nextDisabled = page >= totalPages;
-
-        // Build page numbers: always show up to 5 pages around current
-        const pageNums = [];
-        for (let i = 1; i <= totalPages; i++) pageNums.push(i);
-
-        paginationEl.innerHTML = `
-          <nav class="pagination" aria-label="Paginazione post">
-            <button class="pagination-btn" data-page="${page - 1}" ${prevDisabled ? 'disabled aria-disabled="true"' : ''} aria-label="Pagina precedente">
-              &lsaquo;
-            </button>
-            ${pageNums.map(n => `
-              <button class="pagination-btn${n === page ? ' pagination-btn--active' : ''}" data-page="${n}" aria-label="Pagina ${n}" ${n === page ? 'aria-current="page"' : ''}>
-                ${n}
-              </button>
-            `).join('')}
-            <button class="pagination-btn" data-page="${page + 1}" ${nextDisabled ? 'disabled aria-disabled="true"' : ''} aria-label="Pagina successiva">
-              &rsaquo;
-            </button>
-          </nav>
-        `;
-
-        $$('.pagination-btn', paginationEl).forEach(btn => {
-          btn.addEventListener('click', () => {
-            if (btn.disabled) return;
-            currentPage = parseInt(btn.dataset.page, 10);
-            renderPage(currentItems, currentPage);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          });
+    app.addEventListener('click', e => {
+      const moreBtn = e.target.closest('[data-tag-more]');
+      if (moreBtn) {
+        const expanded = moreBtn.getAttribute('aria-expanded') === 'true';
+        moreBtn.setAttribute('aria-expanded', String(!expanded));
+        moreBtn.textContent = expanded ? moreTagsLbl(hiddenTags.length) : fewerTagsLbl();
+        $$('[data-tag]:not([data-tag=""])', app).forEach(b => {
+          if (hiddenTags.includes(b.dataset.tag)) b.hidden = expanded;
         });
-      } else {
-        paginationEl.innerHTML = '';
+        return;
       }
-    };
-
-    const activeTags = new Set();
-
-    const applyFilter = () => {
-      currentItems = activeTags.size === 0
-        ? posts
-        : posts.filter(p => (p.tags || []).some(t => activeTags.has(String(t))));
-      currentPage = 1;
-      renderPage(currentItems, currentPage, readingMinutes);
-    };
-
-    const filterToggleEl = $('#filterToggle');
-    const tagChipsEl = $('#tagChips');
-    const filterValueEl = $('#filterValue');
-
-    const updateToggleLabel = () => {
-      if (activeTags.size === 0) {
-        filterValueEl.textContent = allTagsLabel;
-      } else if (activeTags.size === 1) {
-        filterValueEl.textContent = [...activeTags][0];
-      } else {
-        filterValueEl.textContent = `${activeTags.size} tags`;
+      const btn = e.target.closest('[data-tag]');
+      if (btn?.classList.contains('res-tag')) {
+        activeTag = btn.dataset.tag || null;
+        applyView();
+        return;
       }
-    };
-
-    filterToggleEl.addEventListener('click', () => {
-      const isOpen = tagChipsEl.classList.contains('is-open');
-      tagChipsEl.classList.toggle('is-open', !isOpen);
-      filterToggleEl.setAttribute('aria-expanded', String(!isOpen));
-    });
-
-    tagChipsEl.addEventListener('click', e => {
-      const chip = e.target.closest('.tag-chip');
-      if (!chip) return;
-      const tag = chip.dataset.tag || '';
-
-      if (tag === '') {
-        activeTags.clear();
-        $$('.tag-chip', tagChipsEl).forEach(c => c.classList.toggle('tag-chip--active', c.dataset.tag === ''));
-        tagChipsEl.classList.remove('is-open');
-        filterToggleEl.setAttribute('aria-expanded', 'false');
-      } else {
-        if (activeTags.has(tag)) {
-          activeTags.delete(tag);
-        } else {
-          activeTags.add(tag);
-        }
-        const allChip = tagChipsEl.querySelector('[data-tag=""]');
-        if (allChip) allChip.classList.toggle('tag-chip--active', activeTags.size === 0);
-        chip.classList.toggle('tag-chip--active', activeTags.has(tag));
+      if (e.target.closest('[data-posts-clear]')) {
+        query = ''; activeTag = null;
+        const inp = $('#postsQ', app);
+        if (inp) inp.value = '';
+        const clr = $('#postsQ-clear', app);
+        if (clr) clr.hidden = true;
+        applyView();
       }
+    }, { signal });
 
-      updateToggleLabel();
-      applyFilter();
-    });
+    const inp = $('#postsQ', app);
+    const clr = $('#postsQ-clear', app);
+    if (inp) {
+      inp.addEventListener('input', () => {
+        query = inp.value.trim();
+        if (clr) clr.hidden = !query;
+        applyView();
+      }, { signal });
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { query = ''; inp.value = ''; if (clr) clr.hidden = true; applyView(); }
+      }, { signal });
+    }
+    if (clr) {
+      clr.addEventListener('click', () => {
+        query = ''; if (inp) { inp.value = ''; inp.focus(); } clr.hidden = true; applyView();
+      }, { signal });
+    }
 
-    // Fetch all markdown files in parallel to compute real reading times
-    const readingMinutes = {};
-    Promise.all(
-      posts.map(p => {
-        const mdPath = p.content || p.contentPath || '';
-        if (!mdPath || !/\.md$/i.test(mdPath)) return Promise.resolve({ id: p.id, mins: 1 });
-        return fetch(mdPath)
-          .then(r => r.text())
-          .then(text => {
-            const words = text.trim().split(/\s+/).filter(Boolean).length;
-
-            const baseMinutes = Math.max(1, Math.round(words / 200));
-            return { id: p.id, mins: baseMinutes + 1 };
-          })
-          .catch(() => ({ id: p.id, mins: 1 }));
-      })
-    ).then(results => {
-      results.forEach(r => { readingMinutes[r.id] = r.mins; });
-      renderPage(currentItems, currentPage, readingMinutes);
-    });
-
-    // Initial render with placeholder (1 min) until fetch completes
-    renderPage(posts, currentPage, readingMinutes);
+    app._resCleanup = () => { ac.abort(); app._resCleanup = null; };
   }
 
   async function renderPostDetail(postId) {
-    const app = $('#app');
+    const app  = $('#app');
+    const isIt = state.lang === 'it';
 
     const posts = state.data.posts || [];
     const p = posts.find(x => String(x.id) === String(postId));
@@ -1277,16 +2313,16 @@
     // Minuti di lettura (stessa logica della lista, nessun fetch aggiuntivo)
     const words = mdText.trim().split(/\s+/).filter(Boolean).length;
     const readMins = mdText ? Math.max(1, Math.round(words / 200)) + 1 : 1;
-    const minReadLabel = state.lang === 'it' ? 'min di lettura' : 'min read';
+    const minReadLabel = isIt ? 'min di lettura' : 'min read';
 
     const authorName = (state.data.profile || {}).name || '';
-    const printLabel = state.lang === 'it' ? 'Stampa / PDF' : 'Print / PDF';
-    const keywordsLabel = state.lang === 'it' ? 'Parole chiave' : 'Keywords';
+    const printLabel = isIt ? 'Stampa / PDF' : 'Print / PDF';
+    const keywordsLabel = isIt ? 'Parole chiave' : 'Keywords';
 
     // Related posts
     const relatedIds = Array.isArray(p.related) ? p.related : [];
     const relatedPosts = relatedIds.map(id => posts.find(x => String(x.id) === String(id))).filter(Boolean);
-    const seeAlsoLabel = state.lang === 'it' ? 'Vedi anche' : 'See also';
+    const seeAlsoLabel = isIt ? 'Vedi anche' : 'See also';
     const relatedHTML = relatedPosts.length ? `
       <div class="post-related">
         <div class="post-related-label">${seeAlsoLabel}</div>
@@ -1307,14 +2343,18 @@
       </div>
     ` : '';
 
+    const backLbl = isIt ? '← Post' : '← Posts';
+
     app.innerHTML = `
     <section class="section post-shell">
       ${showTOC ? `<aside class="post-toc" aria-hidden="false"></aside>` : ``}
 
       <div class="post-page">
+        <a class="rs-back-link" href="/posts">${backLbl}</a>
 
         <div class="post-page-header">
           ${p.title ? `<h1 class="post-page-title">${p.title}</h1>` : ''}
+          ${p.abstract ? `<p class="rs-lede post-page-abstract">${esc(p.abstract)}</p>` : ''}
 
           <div class="post-page-meta">
             ${dateStr ? `
@@ -1340,7 +2380,7 @@
 
           ${tags.length ? `
             <div class="post-page-tags">
-              ${tags.map(t => `<span class="tag">${t}</span>`).join('')}
+              ${renderPostTags(p, (state.data.postTags || {}).types)}
             </div>
           ` : ''}
         </div>
@@ -1362,13 +2402,7 @@
         ${relatedHTML}
 
         <div class="post-page-footer">
-          <a href="/posts" class="post-back-link">
-            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" width="14" height="14">
-              <line x1="13" y1="8" x2="3" y2="8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-              <polyline points="7,4 3,8 7,12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            ${state.lang === 'it' ? 'Torna ai post' : 'Back to posts'}
-          </a>
+          <a href="/posts" class="rs-back-link">${backLbl}</a>
           ${isPrintable ? `
           <button class="post-print-btn" id="postPrintBtn" aria-label="${printLabel}">
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" width="15" height="15">
@@ -1380,14 +2414,21 @@
             ${printLabel}
           </button>
           ` : ''}
-
-       </div>
-      </section>    
+        </div>
+      </div>
+    </section>
     `;
     renderMath($('.post-page-body', app));
+    const bodyEl = $('.post-page-body', app);
+    requestAnimationFrame(() => fitKatexDisplays(bodyEl));
+    let _fitTimer = null;
+    const _onResize = () => { clearTimeout(_fitTimer); _fitTimer = setTimeout(() => fitKatexDisplays(bodyEl), 120); };
+    window.addEventListener('resize', _onResize);
+    app._resCleanup = () => { window.removeEventListener('resize', _onResize); clearTimeout(_fitTimer); app._resCleanup = null; };
     if (showTOC) {
       setupPostTOC(app);
     }
+    setupCopyLinks(bodyEl, isIt);
     if (isPrintable) {
       const printBtn = app.querySelector('#postPrintBtn');
       if (printBtn) {
@@ -1774,9 +2815,9 @@ li { margin-bottom: .15em; }
     const EVENT_SET = new Set(['event', 'poster', 'slide', 'slides', 'school page', 'pagina scuola', 'locandina', 'evento']);
     const btnKind = (label) => {
       const l = (label || '').toLowerCase();
-      if (CODE_SET.has(l))  return ' res-btn--code';
-      if (EVENT_SET.has(l)) return ' res-btn--event';
-      if (DOC_SET.has(l))   return ' res-btn--doc';
+      if (CODE_SET.has(l))  return ' rs-btn--code';
+      if (EVENT_SET.has(l)) return ' rs-btn--event';
+      if (DOC_SET.has(l))   return ' rs-btn--doc';
       return '';
     };
 
@@ -1914,62 +2955,20 @@ li { margin-bottom: .15em; }
       } catch (e) { /* silent */ }
     };
 
-    // C36: flat topic chip — always full label, always grey .res-topic-chip; must be before pubHtml/eventHtml/projHtml
+    // C36: flat topic chip — always full label, always grey .rs-chip; must be before pubHtml/eventHtml/projHtml
     const topicChipHtml = (key) => {
       const t = taxonomy.find(x => x.key === key);
       const lbl = t ? esc(t.label) : esc(key);
-      return `<span class="res-topic-chip">${lbl}</span>`;
+      return `<span class="rs-chip">${lbl}</span>`;
     };
     // C36: keyword chip (yellow) — same as today
     const kwChipHtml = (kw, kwTitle) =>
-      `<span class="res-kw-chip" title="${escAttr(kwTitle)}" aria-label="${escAttr(kwTitle)}: ${escAttr(kw)}">${esc(kw)}</span>`;
+      `<span class="rs-chip--kw" title="${escAttr(kwTitle)}" aria-label="${escAttr(kwTitle)}: ${escAttr(kw)}">${esc(kw)}</span>`;
 
-    // pub HTML (C5: button kinds; C7: deduplicated meta)
-    const pubHtml = (p, globalIdx) => {
-      // meta row: year · venue · arXiv ID or publisher+pages (C7: deduplicated; pending: arXiv for preprints)
-      const venueDisplay = p.venueShort || '';
-      const arxivLM  = (p.links||[]).find(l => l.url?.includes('arxiv.org/abs/'));
-      const arxivIdM = arxivLM ? arxivLM.url.split('/abs/')[1] : null;
-      const pubPart  = [p.publisher, p.pages ? `pp. ${p.pages}` : null].filter(Boolean).join(', ');
-      const metaVenue = venueDisplay || (['preprint'].includes((p.status||'').toLowerCase()) ? 'Preprint' : '');
-      const metaExtra = (!venueDisplay && arxivIdM) ? `arXiv:${arxivIdM}` : (pubPart || null);
-      const metaParts = [p.year, metaVenue, metaExtra].filter(Boolean).join(' · ');
-      const kwTitle    = isIt ? 'Parola chiave (usata dalla ricerca)' : 'Keyword (used by search)';
-      // C36: topics in file order; keywords alphabetical
-      const sortedTopics = [...(p.topics||[])].sort((a, b) => {
-        const ia = taxonomy.findIndex(x => x.key === a), ib = taxonomy.findIndex(x => x.key === b);
-        return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
-      });
-      const topicChips = sortedTopics.map(k => topicChipHtml(k)).join('');
-      const kwChips    = [...(p.keywords||[])].sort((a, b) => a.localeCompare(b, undefined, {sensitivity:'base'}))
-        .map(k => kwChipHtml(k, kwTitle)).join('');
-      const links      = (p.links||[]).filter(l => l.url);
-      const linkBtns   = links.map(l => `<a class="res-btn${btnKind(l.label)}" href="${escAttr(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('');
-      const citeMenu   = `<div class="res-cite-wrap" data-idx="${globalIdx}">
-        <button class="res-btn res-btn--action res-btn--cite" aria-expanded="false" aria-haspopup="menu" type="button">
-          ${esc(citeBtnLbl)}<svg class="res-cite-caret" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <div class="res-cite-menu" role="menu" hidden>
-          <button class="res-cite-item" role="menuitem" data-action="copy-bibtex">${esc(citeBib)}</button>
-          <button class="res-cite-item" role="menuitem" data-action="copy-apa">${esc(citeApa)}</button>
-          <button class="res-cite-item" role="menuitem" data-action="copy-plain">${esc(citePlain)}</button>
-          <button class="res-cite-item" role="menuitem" data-action="download-bib">${esc(citeDl)}</button>
-        </div>
-      </div>`;
-      const absBtn = p.abstract
-        ? `<button class="res-btn res-btn--action res-btn--abstract" aria-expanded="false" type="button">${esc(abstractLbl)}</button>` : '';
-
-      return `<li class="res-pub" data-pub-idx="${globalIdx}" data-res-id="pub-${globalIdx}" data-topics='${JSON.stringify(p.topics||[])}'>
-        ${metaParts ? `<div class="pub-meta res-pub-meta-line">${esc(metaParts)}</div>` : ''}
-        ${reviewBadge(p.status)}
-        <h3 class="res-pub-title" lang="en" data-orig-title="${escAttr(p.title)}">${esc(p.title)}</h3>
-        <div class="res-pub-authors pub-meta">${formatAuthors(p.authors)}</div>
-        ${(topicChips||kwChips) ? `<div class="res-pub-tags">${topicChips}${(topicChips && kwChips) ? '<span class="res-tag-sep" aria-hidden="true"></span>' : ''}${kwChips}</div>` : ''}
-        <div class="res-pub-buttons">${linkBtns}${citeMenu}${absBtn}</div>
-        ${p.abstract ? `<div class="res-pub-abstract" hidden lang="en"><p>${esc(p.abstract)}</p></div>` : ''}
-        <div class="res-cite-feedback" aria-live="polite" aria-atomic="true"></div>
-      </li>`;
-    };
+    // pub HTML — delegates to shared renderPubRow (H1)
+    const pubHtml = (p, globalIdx) => renderPubRow(p, globalIdx, {
+      isIt, taxonomy, citeBtnLbl, citeBib, citeApa, citePlain, citeDl, abstractLbl,
+    });
 
     const pubYearGroups = years.map(year => {
       const yPubs = pubs.filter(p => p.year === year);
@@ -1984,7 +2983,7 @@ li { margin-bottom: .15em; }
       const sd = item.sortDate || '';
       if (sd.length >= 7 && sd[4] === '-') {
         const d = new Date(`${sd.slice(0,7)}-01`);
-        if (!isNaN(d)) return d.toLocaleDateString(isIt ? 'it-IT' : 'en-GB', { month: 'short', year: 'numeric' });
+        if (!isNaN(d)) return fixSept(d.toLocaleDateString(isIt ? 'it-IT' : 'en-GB', { month: 'short', year: 'numeric' }));
       }
       return item.date || item.dates || sd;
     };
@@ -2005,16 +3004,16 @@ li { margin-bottom: .15em; }
       const tkKwChips = sortKwArr(ev.talkKeywords).map(k => kwChipHtml(k, kwTitle)).join('');
       // C26: data-kind / data-role attributes drive CSS colors
       const kindKey = ev._srcKind === 'school' ? 'school' : (ev.type || '').toLowerCase().includes('workshop') ? 'workshop' : '';
-      const typeTag  = ev.type ? `<span class="res-ts-badge"${kindKey ? ` data-kind="${kindKey}"` : ''}>${esc(ev.type)}</span>` : '';
+      const typeTag  = ev.type ? `<span class="rs-tag"${kindKey ? ` data-kind="${kindKey}"` : ''}>${esc(ev.type)}</span>` : '';
       const roleKey  = (ev.role || '').toLowerCase().includes('speaker') || (ev.role || '').toLowerCase().includes('relatore') ? 'speaker'
                      : (ev.role || '').toLowerCase().includes('student') || (ev.role || '').toLowerCase().includes('studente') ? 'student' : '';
-      const roleTag  = ev.role ? `<span class="res-ts-role-badge"${roleKey ? ` data-role="${roleKey}"` : ''}>${esc(ev.role)}</span>` : '';
+      const roleTag  = ev.role ? `<span class="rs-tag--role"${roleKey ? ` data-role="${roleKey}"` : ''}>${esc(ev.role)}</span>` : '';
       const talkSubRow = ev.talk
         ? `<div class="res-ts-talk-row"><span class="res-ts-talk-label">Talk:</span><span class="res-ts-talk-title" lang="en">${esc(ev.talk.title)}</span></div>` : '';
 
       // "About the event" block — C36: topics + separator + keywords
       const evTagsRow = (evChips || evKwChips)
-        ? `<div class="res-proj-tags" style="margin-top:.4rem">${evChips}${(evChips && evKwChips) ? '<span class="res-tag-sep" aria-hidden="true"></span>' : ''}${evKwChips}</div>` : '';
+        ? `<div class="res-proj-tags" style="margin-top:.4rem">${evChips}${(evChips && evKwChips) ? '<span class="rs-sep" aria-hidden="true"></span>' : ''}${evKwChips}</div>` : '';
       const aboutBlock = `
         <div class="res-ev-block-hd">${esc(aboutEventLbl)}</div>
         ${ev.about ? `<p class="pub-meta">${esc(ev.about)}</p>` : ''}
@@ -2026,42 +3025,42 @@ li { margin-bottom: .15em; }
         ${peopleRow(slabels.speakers,  ev.speakers)}
         ${peopleRow(slabels.guests,    ev.guests)}
         ${evTagsRow}
-        ${ev.url ? `<div class="res-ts-actions"><a class="res-btn res-btn--event" href="${escAttr(ev.url)}" target="_blank" rel="noopener">${esc(ev._srcKind === 'school' ? schoolPgLbl : eventLbl)}</a></div>` : ''}`;
+        ${ev.url ? `<div class="rs-row-actions"><a class="rs-btn rs-btn--event" href="${escAttr(ev.url)}" target="_blank" rel="noopener">${esc(ev._srcKind === 'school' ? schoolPgLbl : eventLbl)}</a></div>` : ''}`;
 
       // "My talk" block (only if talk exists); C36: talkTopics + separator + talkKeywords
       const tkTagsRow = (tkChips || tkKwChips)
-        ? `<div class="res-proj-tags" style="margin-top:.4rem">${tkChips}${(tkChips && tkKwChips) ? '<span class="res-tag-sep" aria-hidden="true"></span>' : ''}${tkKwChips}</div>` : '';
+        ? `<div class="res-proj-tags" style="margin-top:.4rem">${tkChips}${(tkChips && tkKwChips) ? '<span class="rs-sep" aria-hidden="true"></span>' : ''}${tkKwChips}</div>` : '';
       const myTalkBlock = ev.talk ? `
         <div class="res-ev-block-hd">${esc(myTalkLbl)}</div>
         <div class="res-ts-talktitle" lang="en">${esc(ev.talk.title)}</div>
         ${ev.talk.subtitle ? `<p class="pub-meta"><em>${esc(ev.talk.subtitle)}</em></p>` : ''}
         ${ev.talk.description ? `<p class="pub-meta">${esc(ev.talk.description)}</p>` : ''}
         ${tkTagsRow}
-        ${(ev.talk.poster||ev.talk.slides) ? `<div class="res-ts-actions">
-          ${ev.talk.poster ? `<a class="res-btn res-btn--event" href="${escAttr(ev.talk.poster)}" target="_blank" rel="noopener">${esc(posterLbl)}</a>` : ''}
-          ${ev.talk.slides ? `<a class="res-btn res-btn--doc"   href="${escAttr(ev.talk.slides)}" target="_blank" rel="noopener">${esc(slidesLbl)}</a>` : ''}
+        ${(ev.talk.poster||ev.talk.slides) ? `<div class="rs-row-actions">
+          ${ev.talk.poster ? `<a class="rs-btn rs-btn--event" href="${escAttr(ev.talk.poster)}" target="_blank" rel="noopener">${esc(posterLbl)}</a>` : ''}
+          ${ev.talk.slides ? `<a class="rs-btn rs-btn--doc"   href="${escAttr(ev.talk.slides)}" target="_blank" rel="noopener">${esc(slidesLbl)}</a>` : ''}
         </div>` : ''}` : '';
 
       const expandedHtml = `${aboutBlock}${myTalkBlock}`;
 
       // C30: data-topics contains all explicit topics for filtering via effectiveTopics
       const allEvTopics = [...(ev.topics||[]), ...(ev.talkTopics||[])];
-      return `<li class="res-ts-item" data-event-idx="${idx}" data-res-id="${escAttr(ev._resId||`event-${idx}`)}" data-topics='${JSON.stringify(allEvTopics)}'>
-        <div class="res-ts-row">
-          <span class="res-ts-date">${esc(dateStr)}</span>
-          <div class="res-ts-main">
-            <div class="res-ts-title-row">
-              <span class="res-ts-name" data-orig-title="${escAttr(ev.name)}">${esc(ev.name)}</span>
+      return `<li class="rs-row-item" data-event-idx="${idx}" data-res-id="${escAttr(ev._resId||`event-${idx}`)}" data-topics='${JSON.stringify(allEvTopics)}'>
+        <div class="rs-row">
+          <span class="rs-row-date">${esc(dateStr)}</span>
+          <div class="rs-row-main">
+            <div class="rs-row-title">
+              <span class="rs-row-name" data-orig-title="${escAttr(ev.name)}">${esc(ev.name)}</span>
               ${typeTag}${roleTag}
             </div>
             ${talkSubRow}
-            ${ev.location ? `<span class="res-ts-loc">${esc(ev.location)}</span>` : ''}
+            ${ev.location ? `<span class="rs-row-loc">${esc(ev.location)}</span>` : ''}
           </div>
-          <button class="res-expand-btn" aria-expanded="false" aria-controls="event-${idx}" type="button">
+          <button class="rs-expand-btn" aria-expanded="false" aria-controls="event-${idx}" type="button">
             <svg viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
         </div>
-        <div id="event-${idx}" class="res-ts-expanded" hidden>${expandedHtml}</div>
+        <div id="event-${idx}" class="rs-row-body" hidden>${expandedHtml}</div>
       </li>`;
     };
 
@@ -2077,37 +3076,37 @@ li { margin-bottom: .15em; }
       const tChips   = sortedPTopics.map(k => topicChipHtml(k)).join('');
       const pKwChips = [...(p.keywords||[])].sort((a, b) => a.localeCompare(b, undefined, {sensitivity:'base'}))
         .map(k => kwChipHtml(k, kwTitle)).join('');
-      const sepProj  = (tChips && pKwChips) ? '<span class="res-tag-sep" aria-hidden="true"></span>' : '';
+      const sepProj  = (tChips && pKwChips) ? '<span class="rs-sep" aria-hidden="true"></span>' : '';
       const lChips   = [...(p.languages||[])].sort((a, b) => a.localeCompare(b, undefined, {sensitivity:'base'})).map(l => {
         const dk = langKeyMap[l.toLowerCase()] || '';
         if (!dk) console.warn('[Research] unknown language color:', l);
-        return `<span class="res-lang-chip"${dk ? ` data-lang="${dk}"` : ''}>${esc(l)}</span>`;
+        return `<span class="rs-chip--lang"${dk ? ` data-lang="${dk}"` : ''}>${esc(l)}</span>`;
       }).join('');
       const toolChips = [...(p.tools||[])].sort((a, b) => a.localeCompare(b, undefined, {sensitivity:'base'}))
-        .map(t => `<span class="res-tool-chip">${esc(t)}</span>`).join('');
+        .map(t => `<span class="rs-chip--tool">${esc(t)}</span>`).join('');
       // C39: expanded shows only topics+sep+keywords; languages+tools stay in closed row always visible
       const row1 = (tChips || pKwChips)
         ? `<div class="res-proj-row">${tChips}${sepProj}${pKwChips}</div>` : '';
       const expandedHtml = `
         ${p.description ? `<p class="pub-meta">${esc(p.description)}</p>` : ''}
         ${row1}
-        ${p.repo ? `<div class="res-ts-actions"><a class="res-btn res-btn--code" href="${escAttr(p.repo)}" target="_blank" rel="noopener">GitHub</a></div>` : ''}`;
+        ${p.repo ? `<div class="rs-row-actions"><a class="rs-btn rs-btn--code" href="${escAttr(p.repo)}" target="_blank" rel="noopener">GitHub</a></div>` : ''}`;
       // C39: languages+tools always visible in closed row (no hide on expand)
       const closedChips = (lChips || toolChips)
         ? `<div class="res-proj-langs">${lChips}${toolChips}</div>` : '';
-      return `<li class="res-ts-item res-proj-item" data-proj-idx="${idx}" data-res-id="proj-${idx}" data-topics='${JSON.stringify(p.topics||[])}'${idx >= 3 ? ' hidden' : ''}>
-        <div class="res-ts-row">
-          <div class="res-ts-main">
-            <div class="res-ts-title-row">
-              <span class="res-ts-name" data-orig-title="${escAttr(p.title)}">${esc(p.title)}</span>
+      return `<li class="rs-row-item res-proj-item" data-proj-idx="${idx}" data-res-id="proj-${idx}" data-topics='${JSON.stringify(p.topics||[])}'${idx >= 3 ? ' hidden' : ''}>
+        <div class="rs-row">
+          <div class="rs-row-main">
+            <div class="rs-row-title">
+              <span class="rs-row-name" data-orig-title="${escAttr(p.title)}">${esc(p.title)}</span>
             </div>
             ${closedChips}
           </div>
-          <button class="res-expand-btn" aria-expanded="false" aria-controls="proj-${idx}" type="button">
+          <button class="rs-expand-btn" aria-expanded="false" aria-controls="proj-${idx}" type="button">
             <svg viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
         </div>
-        <div id="proj-${idx}" class="res-ts-expanded" hidden>${expandedHtml}</div>
+        <div id="proj-${idx}" class="rs-row-body" hidden>${expandedHtml}</div>
       </li>`;
     };
 
@@ -2160,27 +3159,27 @@ li { margin-bottom: .15em; }
         <section id="res-pubs" class="res-section">
           <h2>${esc(pubsLabel)}</h2>
           <div id="resPubContent">${pubYearGroups}</div>
-          <p class="res-no-results" id="resPubNoRes" hidden>${esc(noResults)}</p>
+          <p class="rs-no-results" id="resPubNoRes" hidden>${esc(noResults)}</p>
         </section>
 
         <section id="res-events" class="res-section">
           <h2>${esc(eventsLabel)}</h2>
-          <ul class="res-ts-list" id="resEventsList">
+          <ul class="rs-list" id="resEventsList">
             ${eventItems.map((ev, i) => eventHtml(ev, i)).join('')}
           </ul>
-          <p class="res-no-results" id="resEventsNoRes" hidden>${esc(noResults)}</p>
+          <p class="rs-no-results" id="resEventsNoRes" hidden>${esc(noResults)}</p>
         </section>
 
         <section id="res-software" class="res-section">
           <h2>${esc(softLabel)}</h2>
-          <ul class="res-ts-list" id="resSoftList">
+          <ul class="rs-list" id="resSoftList">
             ${projects.map((p, i) => projHtml(p, i)).join('')}
           </ul>
           ${projects.length > 3 ? `<button class="res-soft-toggle" id="resSoftToggle" type="button" aria-expanded="false">${showAllLbl(projects.length)}</button>` : ''}
-          <p class="res-no-results" id="resSoftNoRes" hidden>${esc(noResults)}</p>
+          <p class="rs-no-results" id="resSoftNoRes" hidden>${esc(noResults)}</p>
         </section>
 
-        <p class="res-no-results" id="resGlobalNoRes" hidden>${esc(noResults)}</p>
+        <p class="rs-no-results" id="resGlobalNoRes" hidden>${esc(noResults)}</p>
 
         <div aria-live="polite" class="visually-hidden" id="resStatus"></div>
       </section>
@@ -2234,7 +3233,7 @@ li { margin-bottom: .15em; }
       const visP = $$('.res-pub', app).filter(el => el.style.display !== 'none').length;
 
       // events
-      const visEv = $$('#resEventsList .res-ts-item', app).filter(el => {
+      const visEv = $$('#resEventsList .rs-row-item', app).filter(el => {
         const show = itemPassesTopic(el) && itemPassesSearch(el);
         el.style.display = show ? '' : 'none';
         return show;
@@ -2242,20 +3241,32 @@ li { margin-bottom: .15em; }
 
       // software (C40: if filtered/searching show all matching; else first-3 with toggle)
       let visSoft = 0;
+      let matchSoft = 0;
       const isExpanded = st ? st.getAttribute('aria-expanded') === 'true' : false;
       $$('.res-proj-item', app).forEach((el, i) => {
         if (isActive) {
           const match = itemPassesTopic(el) && itemPassesSearch(el);
           el.removeAttribute('hidden');
           el.style.display = match ? '' : 'none';
-          if (match) visSoft++;
+          if (match) { visSoft++; matchSoft++; }
         } else {
           el.style.display = '';
           el.hidden = i >= 3 && !isExpanded;
+          matchSoft++;
           if (!el.hidden) visSoft++;
         }
       });
-      if (st) st.hidden = isActive;
+      // H19.2: when active filter/search always hide toggle; unfiltered: use projects.length
+      if (st) {
+        if (isActive) {
+          st.hidden = true;
+        } else {
+          st.hidden = projects.length <= 3;
+          if (!st.hidden) {
+            st.textContent = isExpanded ? showFewLbl : showAllLbl(projects.length);
+          }
+        }
+      }
 
       // show/hide whole sections
       const pubSec  = $('#res-pubs', app);
@@ -2423,19 +3434,19 @@ li { margin-bottom: .15em; }
       setTimeout(updateSpyActive, 500);
     }, { signal });
 
-    // make entire .res-ts-row clickable (C14)
+    // make entire .rs-row clickable (C14)
     app.addEventListener('click', (e) => {
-      const row = e.target.closest('.res-ts-row');
+      const row = e.target.closest('.rs-row');
       if (!row) return;
       if (e.target.closest('a') || e.target.closest('button')) return;
-      const btn = row.querySelector('.res-expand-btn');
+      const btn = row.querySelector('.rs-expand-btn');
       if (!btn) return;
       const ctrlId  = btn.getAttribute('aria-controls');
       const content = document.getElementById(ctrlId);
       if (!content) return;
       const open = btn.getAttribute('aria-expanded') === 'true';
       btn.setAttribute('aria-expanded', open ? 'false' : 'true');
-      btn.classList.toggle('res-expand-btn--open', !open);
+      btn.classList.toggle('rs-expand-btn--open', !open);
       content.hidden = open;
     }, { signal });
 
@@ -2455,7 +3466,7 @@ li { margin-bottom: .15em; }
 
     // abstract toggles
     app.addEventListener('click', (e) => {
-      const btn = e.target.closest('.res-btn--abstract');
+      const btn = e.target.closest('.rs-btn--abstract');
       if (!btn) return;
       const li  = btn.closest('.res-pub');
       const abs = li?.querySelector('.res-pub-abstract');
@@ -2467,26 +3478,26 @@ li { margin-bottom: .15em; }
 
     // expand/collapse for talks+schools+projects
     app.addEventListener('click', (e) => {
-      const btn = e.target.closest('.res-expand-btn');
+      const btn = e.target.closest('.rs-expand-btn');
       if (!btn) return;
       const ctrlId  = btn.getAttribute('aria-controls');
       const content = document.getElementById(ctrlId);
       if (!content) return;
       const open = btn.getAttribute('aria-expanded') === 'true';
       btn.setAttribute('aria-expanded', open ? 'false' : 'true');
-      btn.classList.toggle('res-expand-btn--open', !open);
+      btn.classList.toggle('rs-expand-btn--open', !open);
       content.hidden = open;
     }, { signal });
 
     // cite dropdowns (C7: click-outside on document)
     app.addEventListener('click', (e) => {
-      const citeBtnEl = e.target.closest('.res-btn--cite');
+      const citeBtnEl = e.target.closest('.rs-btn--cite');
       if (citeBtnEl) {
         const wrap = citeBtnEl.closest('.res-cite-wrap');
         const menu = wrap?.querySelector('.res-cite-menu');
         if (!menu) return;
         const isOpen = citeBtnEl.getAttribute('aria-expanded') === 'true';
-        $$('.res-btn--cite', app).forEach(b => b.setAttribute('aria-expanded','false'));
+        $$('.rs-btn--cite', app).forEach(b => b.setAttribute('aria-expanded','false'));
         $$('.res-cite-menu', app).forEach(m => { m.hidden = true; });
         if (!isOpen) {
           citeBtnEl.setAttribute('aria-expanded', 'true');
@@ -2517,7 +3528,7 @@ li { margin-bottom: .15em; }
           document.body.appendChild(a); a.click(); document.body.removeChild(a);
           URL.revokeObjectURL(url);
         }
-        wrap.querySelector('.res-btn--cite')?.setAttribute('aria-expanded','false');
+        wrap.querySelector('.rs-btn--cite')?.setAttribute('aria-expanded','false');
         wrap.querySelector('.res-cite-menu').hidden = true;
         return;
       }
@@ -2526,7 +3537,7 @@ li { margin-bottom: .15em; }
     // click-outside → close cite menus (C7: on document, not app)
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.res-cite-wrap')) {
-        $$('.res-btn--cite', app).forEach(b => b.setAttribute('aria-expanded','false'));
+        $$('.rs-btn--cite', app).forEach(b => b.setAttribute('aria-expanded','false'));
         $$('.res-cite-menu', app).forEach(m => { m.hidden = true; });
       }
     }, { signal });
@@ -2534,11 +3545,11 @@ li { margin-bottom: .15em; }
     // keyboard nav inside cite menus
     app.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        const openWrap = app.querySelector('.res-btn--cite[aria-expanded="true"]')?.closest('.res-cite-wrap');
+        const openWrap = app.querySelector('.rs-btn--cite[aria-expanded="true"]')?.closest('.res-cite-wrap');
         if (openWrap) {
-          openWrap.querySelector('.res-btn--cite').setAttribute('aria-expanded','false');
+          openWrap.querySelector('.rs-btn--cite').setAttribute('aria-expanded','false');
           openWrap.querySelector('.res-cite-menu').hidden = true;
-          openWrap.querySelector('.res-btn--cite')?.focus();
+          openWrap.querySelector('.rs-btn--cite')?.focus();
         }
         return;
       }
@@ -2570,52 +3581,127 @@ li { margin-bottom: .15em; }
     const app = $('#app');
     const places = state.data.places || [];
     const myGen = ++_mapRenderGen;
-
     const isIt = state.lang === 'it';
-    const pageTitle  = isIt ? 'Mappa accademica' : 'Academic Map';
-    const pageIntro  = isIt
+
+    const pageTitle = isIt ? 'Mappa accademica' : 'Academic Map';
+    const pageIntro = isIt
       ? 'Luoghi che hanno fatto parte del mio percorso accademico.'
       : 'Places that have shaped my academic journey.';
     setPageMeta(pageTitle, pageIntro);
 
+    const TYPE_ORDER    = ['conference', 'workshop', 'school', 'office']; // display order (chips, sections)
+    const TYPE_PRIORITY = ['office', 'workshop', 'school', 'conference']; // marker dominant color priority
     const typeLabels = {
-      conference: isIt ? 'Conferenza'    : 'Conference',
-      school:     isIt ? 'Scuola estiva' : 'Summer School',
-      workshop:   isIt ? 'Workshop'      : 'Workshop',
-      office:     isIt ? 'Sede di lavoro': 'Workplace',
+      all:        isIt ? 'Tutti'          : 'All',
+      office:     isIt ? 'Luogo di lavoro': 'Workplace',
+      workshop:   'Workshop',
+      school:     'School',
+      conference: isIt ? 'Conferenze'     : 'Conferences',
+    };
+    const typeColors = {
+      office: '#059669', workshop: '#7c3aed', school: '#2563eb', conference: '#b85020',
     };
 
-    const typeColors = {
-      conference: '#b85020',
-      school:     '#2563eb',
-      workshop:   '#7c3aed',
-      office:     '#059669',
+    // Place/country translations (IT only)
+    const CITY_TR    = { 'Milan': 'Milano', 'London': 'Londra' };
+    const COUNTRY_TR = { 'Italy': 'Italia', 'United Kingdom': 'Regno Unito' };
+    const fmtCity    = (c) => isIt ? (CITY_TR[c]    || c) : c;
+    const fmtCountry = (c) => isIt ? (COUNTRY_TR[c] || c) : c;
+    const fmtPlaceName = (p) => `${fmtCity(p.city)}, ${fmtCountry(p.country)}`;
+
+    // Role translations (IT)
+    const ROLE_IT = { 'Speaker': 'relatore', 'Student': 'studente', 'Author': 'autore', 'Co-author': 'co-autore' };
+    const fmtRole = (r) => isIt ? (ROLE_IT[r] || r) : r;
+
+    // Date formatting: handles year-only ("2025") and ISO "YYYY-MM-DD"
+    const fmtEventDate = (start, end) => {
+      if (!start) return '';
+      const loc = isIt ? 'it-IT' : 'en-GB';
+      if (/^\d{4}$/.test(start)) {
+        const toStr = (!end || end === 'present') ? (isIt ? 'oggi' : 'present') : end;
+        return `${start} – ${toStr}`;
+      }
+      const parseD = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+      const sd = parseD(start);
+      const fmtDay   = (d) => new Intl.DateTimeFormat(loc, { day: 'numeric' }).format(d);
+      const fmtMonYr = (d) => fixSept(new Intl.DateTimeFormat(loc, { month: 'short', year: 'numeric' }).format(d).replace('.', ''));
+      const fmtMon   = (d) => fixSept(new Intl.DateTimeFormat(loc, { month: 'short' }).format(d).replace('.', ''));
+      if (!end || end === start) {
+        return fixSept(new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', year: 'numeric' }).format(sd).replace('.', ''));
+      }
+      const ed = parseD(end);
+      if (sd.getFullYear() === ed.getFullYear() && sd.getMonth() === ed.getMonth()) {
+        return `${fmtDay(sd)}–${fmtDay(ed)} ${fmtMonYr(ed)}`;
+      }
+      if (sd.getFullYear() === ed.getFullYear()) {
+        return `${fmtDay(sd)} ${fmtMon(sd)} – ${fmtDay(ed)} ${fmtMonYr(ed)}`;
+      }
+      return `${fmtDay(sd)} ${fmtMonYr(sd)} – ${fmtDay(ed)} ${fmtMonYr(ed)}`;
     };
+
+    // Dominant type by fixed priority (independent of display order)
+    const getDominantType = (events) => {
+      for (const t of TYPE_PRIORITY) {
+        if (events.some(e => e.type === t)) return t;
+      }
+      return events[0]?.type || 'conference';
+    };
+
+    // Event counts per type
+    const typeCounts = { all: 0 };
+    TYPE_ORDER.forEach(t => { typeCounts[t] = 0; });
+    places.forEach(p => (p.events || []).forEach(ev => {
+      typeCounts.all++;
+      if (typeCounts[ev.type] !== undefined) typeCounts[ev.type]++;
+    }));
+
+    // Filter chips HTML
+    const chipsHtml = ['all', ...TYPE_ORDER].map((type, i) => {
+      const dot = type !== 'all'
+        ? `<span class="map-filter-dot" style="background:${typeColors[type]}"></span>` : '';
+      return `<button class="map-filter-chip${i === 0 ? ' map-filter-chip--active' : ''}" data-filter="${type}" aria-pressed="${i === 0 ? 'true' : 'false'}">${dot}${esc(typeLabels[type])} <span class="map-filter-count">${typeCounts[type] || 0}</span></button>`;
+    }).join('');
+
+    // List sections HTML
+    const listHtml = TYPE_ORDER.map(type => {
+      const rows = [];
+      places.forEach((place, pi) => {
+        (place.events || []).forEach(ev => {
+          if (ev.type === type) rows.push({ place, pi, ev });
+        });
+      });
+      if (!rows.length) return '';
+      rows.sort((a, b) => (b.ev.start || '') > (a.ev.start || '') ? 1 : -1);
+
+      const rowsHtml = rows.map(({ place, pi, ev }) => {
+        const dateStr = fmtEventDate(ev.start || ev.date || '', ev.end || null);
+        const placeName = fmtPlaceName(place);
+        const sub = ev.type === 'office'
+          ? [ev.title, ev.institution].filter(Boolean).join(' · ')
+          : [ev.title, ev.role ? fmtRole(ev.role) : null].filter(Boolean).join(' · ');
+        return `<div class="rs-row-item map-event-row" data-place="${pi}" role="button" tabindex="0"><div class="rs-row rs-row--map"><div class="rs-row-date">${esc(dateStr)}</div><div class="rs-row-main"><span class="rs-row-name">${esc(placeName)}</span><div class="rs-row-sub">${esc(sub)}</div></div></div></div>`;
+      }).join('');
+
+      return `<div class="map-list-section" data-type="${type}"><div class="rs-sec-header"><h2><span class="map-type-dot" style="background:${typeColors[type]}"></span>${esc(typeLabels[type])}</h2><span class="rs-sec-count">${rows.length}</span></div><div class="rs-list">${rowsHtml}</div></div>`;
+    }).join('');
 
     app.innerHTML = `
       ${pageHeaderHTML(pageTitle, pageIntro)}
       <section class="section">
+        <div class="map-filters" role="toolbar" aria-label="${esc(isIt ? 'Filtra per tipo' : 'Filter by type')}">${chipsHtml}</div>
         <div id="academic-map"></div>
-        <div class="map-legend">
-          ${Object.entries(typeLabels).map(([type, label]) => `
-            <span class="map-legend-item">
-              <span class="map-legend-dot" style="background:${typeColors[type]}"></span>
-              ${label}
-            </span>
-          `).join('')}
-        </div>
-      </section>
-    `;
+        <div class="map-list" id="map-list">${listHtml.trim() || `<p class="rs-empty">${isIt ? 'Nessun luogo.' : 'No places.'}</p>`}</div>
+      </section>`;
 
     requestAnimationFrame(async () => {
-      if (_mapRenderGen !== myGen) return; // renderMap was called again; abort stale callback
+      if (_mapRenderGen !== myGen) return;
 
       const container = document.getElementById('academic-map');
       if (!container) return;
 
       if (typeof L === 'undefined' || typeof topojson === 'undefined') {
         container.innerHTML = '<p class="map-fallback">' +
-          (state.lang === 'it' ? 'Mappa non disponibile.' : 'Map unavailable.') + '</p>';
+          (isIt ? 'Mappa non disponibile.' : 'Map unavailable.') + '</p>';
         return;
       }
 
@@ -2627,10 +3713,10 @@ li { margin-bottom: .15em; }
       const getThemePalette = () => {
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
         return {
-          ocean:      isDark ? '#1e2d3d' : '#d4e8f4',
-          land:       isDark ? '#2e2b27' : '#ede9e3',
-          border:     isDark ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.13)',
-          tileStyle:  isDark ? 'dark_all'  : 'light_all',
+          ocean:     isDark ? '#1e2d3d' : '#d4e8f4',
+          land:      isDark ? '#2e2b27' : '#ede9e3',
+          border:    isDark ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.13)',
+          tileStyle: isDark ? 'dark_all' : 'light_all',
         };
       };
 
@@ -2663,15 +3749,13 @@ li { margin-bottom: .15em; }
       };
 
       if (!CARTO_KEY) {
-        // No tiles: show local base immediately
         container.style.background = palette.ocean;
         addLocalBase();
       } else {
-        // Neutral background that blends with Positron / Dark Matter while tiles load
         container.style.background = palette.tileStyle === 'dark_all' ? '#0e0e0e' : '#d4dadc';
       }
 
-      // CARTO tile layer: added only when key is set (empty key → "API KEY REQUIRED" watermark)
+      // CARTO tile layer: added only when key is set
       let tileLayer = null;
       const addTileLayer = (style) => {
         if (tileLayer) map.removeLayer(tileLayer);
@@ -2690,7 +3774,7 @@ li { margin-bottom: .15em; }
           if (errors >= 5 && loads === 0) {
             map.removeLayer(tileLayer);
             tileLayer = null;
-            console.warn('[map] CARTO tiles failed — check key/referrer restrictions. Falling back to local map.');
+            console.warn('[map] CARTO tiles failed — falling back to local map.');
             addLocalBase();
           }
         });
@@ -2698,51 +3782,103 @@ li { margin-bottom: .15em; }
       };
       if (CARTO_KEY) addTileLayer(palette.tileStyle);
 
-      const makeIcon = (type) => {
+      // Marker icon: pin SVG with optional badge for multi-event places
+      const makeIcon = (type, badge = 0) => {
         const c = typeColors[type] || '#6b7280';
+        const badgeHtml = badge > 1
+          ? `<span style="position:absolute;top:-4px;right:-5px;min-width:15px;height:15px;padding:0 2px;background:#1c1410;color:#fff;font-size:9px;line-height:15px;text-align:center;font-weight:700;border-radius:50%;box-sizing:border-box;">${badge}</span>`
+          : '';
         return L.divIcon({
           className: '',
-          html: `<svg width="26" height="34" viewBox="0 0 26 34" xmlns="http://www.w3.org/2000/svg">
-            <path d="M13 0C5.82 0 0 5.82 0 13C0 22.75 13 34 13 34C13 34 26 22.75 26 13C26 5.82 20.18 0 13 0Z"
-                  fill="${c}" stroke="rgba(255,255,255,.75)" stroke-width="1.5"/>
-            <circle cx="13" cy="12.5" r="5" fill="white" opacity="0.55"/>
-          </svg>`,
+          html: `<div style="position:relative;display:inline-block;width:26px;height:34px;"><svg width="26" height="34" viewBox="0 0 26 34" xmlns="http://www.w3.org/2000/svg"><path d="M13 0C5.82 0 0 5.82 0 13C0 22.75 13 34 13 34C13 34 26 22.75 26 13C26 5.82 20.18 0 13 0Z" fill="${c}" stroke="rgba(255,255,255,.75)" stroke-width="1.5"/><circle cx="13" cy="12.5" r="5" fill="white" opacity="0.55"/></svg>${badgeHtml}</div>`,
           iconSize:    [26, 34],
           iconAnchor:  [13, 34],
           popupAnchor: [0, -36],
         });
       };
 
-      places.forEach((place) => {
-        const dominantType = place.events?.[0]?.type || 'office';
-        const icon = makeIcon(dominantType);
+      // Popup HTML for a place
+      const makePopup = (place) => {
+        const evHtml = (place.events || []).map(ev => {
+          const dateStr = fmtEventDate(ev.start || ev.date || '', ev.end || null);
+          const roleLbl = ev.role ? fmtRole(ev.role) : null;
+          return `<li class="map-popup-event">
+            <span class="map-popup-badge" style="--badge-color:${typeColors[ev.type] || '#6b7280'}">${esc(typeLabels[ev.type] || ev.type)}</span>
+            <div class="map-popup-title">${esc(ev.title)}</div>
+            ${roleLbl ? `<div class="map-popup-meta">${esc(roleLbl)}${ev.institution ? ' &middot; ' + esc(ev.institution) : ''}</div>` : ''}
+            ${!roleLbl && ev.institution ? `<div class="map-popup-meta">${esc(ev.institution)}</div>` : ''}
+            ${ev.note ? `<div class="map-popup-note">${esc(ev.note)}</div>` : ''}
+            ${dateStr ? `<div class="map-popup-date">${dateStr}</div>` : ''}
+          </li>`;
+        }).join('');
+        return `<div class="map-popup"><div class="map-popup-city">${esc(fmtCity(place.city))}<span class="map-popup-country">, ${esc(fmtCountry(place.country))}</span></div><ul class="map-popup-events">${evHtml}</ul></div>`;
+      };
 
-        const eventsHtml = (place.events || []).map((ev) => `
-          <li class="map-popup-event">
-            <span class="map-popup-badge" style="--badge-color:${typeColors[ev.type] || '#6b7280'}">
-              ${typeLabels[ev.type] || ev.type}
-            </span>
-            <div class="map-popup-title">${ev.title}</div>
-            ${ev.role       ? `<div class="map-popup-meta">${ev.role}${ev.institution ? ' &middot; ' + ev.institution : ''}</div>` : ''}
-            ${!ev.role && ev.institution ? `<div class="map-popup-meta">${ev.institution}</div>` : ''}
-            ${ev.note       ? `<div class="map-popup-note">${ev.note}</div>` : ''}
-            <div class="map-popup-date">${ev.date}</div>
-          </li>
-        `).join('');
-
-        const popup = `
-          <div class="map-popup">
-            <div class="map-popup-city">${place.city}<span class="map-popup-country">, ${place.country}</span></div>
-            <ul class="map-popup-events">${eventsHtml}</ul>
-          </div>
-        `;
-
-        L.marker([place.lat, place.lng], { icon })
-          .addTo(map)
-          .bindPopup(popup, { maxWidth: 290, className: 'academic-popup' });
+      // Build marker objects (one per place)
+      const markerObjects = places.map((place) => {
+        const dominantType = getDominantType(place.events || []);
+        const badge = (place.events || []).length;
+        const marker = L.marker([place.lat, place.lng], { icon: makeIcon(dominantType, badge) });
+        marker.bindPopup(makePopup(place), { maxWidth: 290, className: 'academic-popup' });
+        marker.addTo(map);
+        return { place, marker, dominantType };
       });
 
-      // Auto-fit to markers; fall back to Europe view if no places
+      // Filter: show/hide markers and list sections
+      const applyFilter = (filter) => {
+        $$('.map-filter-chip', app).forEach(btn => {
+          const active = btn.dataset.filter === filter;
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          btn.classList.toggle('map-filter-chip--active', active);
+        });
+
+        const visible = [];
+        markerObjects.forEach(({ place, marker, dominantType }) => {
+          const hasType = filter === 'all' || (place.events || []).some(e => e.type === filter);
+          if (hasType) {
+            const iconType = filter === 'all' ? dominantType : filter;
+            const badge    = filter === 'all' ? (place.events || []).length : 0;
+            marker.setIcon(makeIcon(iconType, badge));
+            if (!map.hasLayer(marker)) marker.addTo(map);
+            visible.push([place.lat, place.lng]);
+          } else {
+            if (map.hasLayer(marker)) map.removeLayer(marker);
+          }
+        });
+
+        $$('.map-list-section', app).forEach(sec => {
+          sec.hidden = !(filter === 'all' || sec.dataset.type === filter);
+        });
+
+        if (visible.length === 1) {
+          map.setView(visible[0], 6, { animate: true });
+        } else if (visible.length > 1) {
+          map.fitBounds(L.latLngBounds(visible), { padding: [60, 60], animate: true, duration: 0.4 });
+        }
+      };
+
+      // Click delegation: filter chips + list rows
+      app.addEventListener('click', (e) => {
+        const chip = e.target.closest('.map-filter-chip');
+        if (chip) { applyFilter(chip.dataset.filter); return; }
+
+        const row = e.target.closest('.map-event-row');
+        if (!row) return;
+        const pi    = Number(row.dataset.place);
+        const place = places[pi];
+        if (!place) return;
+        const md = markerObjects[pi];
+        if (md) {
+          if (!map.hasLayer(md.marker)) md.marker.addTo(map);
+          map.setView([place.lat, place.lng], 6, { animate: true });
+          md.marker.openPopup();
+        }
+        if (window.innerWidth <= 900) {
+          document.getElementById('academic-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      });
+
+      // Initial fit
       if (places.length > 0) {
         const bounds = L.latLngBounds(places.map(p => [p.lat, p.lng]));
         map.fitBounds(bounds, { padding: [60, 60] });
@@ -2750,12 +3886,9 @@ li { margin-bottom: .15em; }
         map.setView([48, 10], 4);
       }
 
-      // React to light/dark theme toggle while the map is in the DOM
+      // React to light/dark theme toggle while map is in the DOM
       const observer = new MutationObserver(() => {
-        if (!document.getElementById('academic-map')) {
-          observer.disconnect();
-          return;
-        }
+        if (!document.getElementById('academic-map')) { observer.disconnect(); return; }
         palette = getThemePalette();
         if (geoLayer) {
           container.style.background = palette.ocean;
@@ -2772,79 +3905,223 @@ li { margin-bottom: .15em; }
   }
 
   function renderCV() {
-    const app = $('#app');
+    const app  = $('#app');
+    const isIt = state.lang === 'it';
     setPageMeta(
       'Curriculum Vitae',
-      state.lang === 'it' ? 'Curriculum vitae di Angelo Nardone.' : 'Curriculum vitae of Angelo Nardone.'
+      isIt ? 'Curriculum vitae di Angelo Nardone.' : 'Curriculum vitae of Angelo Nardone.'
     );
 
-    const title        = state.i18n?.cv?.title         || 'Curriculum Vitae';
-    const intro        = state.i18n?.cv?.intro          || '';
-    const itLabel      = state.i18n?.cv?.itLabel        || (state.lang === 'it' ? 'CV in italiano'  : 'Italian CV');
-    const enLabel      = state.i18n?.cv?.enLabel        || (state.lang === 'it' ? 'CV in inglese'   : 'English CV');
-    const openText     = state.i18n?.actions?.openNewTab  || (state.lang === 'it' ? 'Apri'           : 'Open');
-    const downloadText = state.i18n?.actions?.downloadPdf || (state.lang === 'it' ? 'Scarica PDF'    : 'Download PDF');
-    const lastUpdatedLabel = state.i18n?.cv?.lastUpdatedLabel || (state.lang === 'it' ? 'Ultimo aggiornamento' : 'Last updated');
+    const title  = state.i18n?.cv?.title || 'Curriculum Vitae';
+    const intro  = state.i18n?.cv?.intro || '';
+    const cvData = state.data.cv || {};
+    const cvIt   = cvData.it || 'assets/pdf/cv-it.pdf';
+    const cvEn   = cvData.en || 'assets/pdf/cv-en.pdf';
 
-    const cvIt   = state.data.cv?.it          || 'assets/pdf/cv-it.pdf';
-    const cvEn   = state.data.cv?.en          || 'assets/pdf/cv-en.pdf';
-    const updated = state.data.cv?.lastUpdated || '';
+    // --- helpers ---
+    const fmtIsoDate = (iso) => {
+      if (!iso) return '';
+      const [y, m, d] = iso.split('-').map(Number);
+      const loc = isIt ? 'it-IT' : 'en-GB';
+      return fixSept(new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(y, m - 1, d)).replace('.', ''));
+    };
+    const fmtEduPeriod = (from, to) => {
+      const toStr = (!to || to === 'Present') ? (isIt ? 'oggi' : 'present') : to;
+      return `${from} – ${toStr}`;
+    };
+    const fmtExpPeriod = (from, to) => {
+      if (!from) return '';
+      const loc = isIt ? 'it-IT' : 'en-GB';
+      const parseYM = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, 1); };
+      const fmtMon = (d, yr) => fixSept(new Intl.DateTimeFormat(loc, yr ? { month: 'short', year: 'numeric' } : { month: 'short' }).format(d).replace('.', ''));
+      const fd = parseYM(from);
+      if (!to || to === 'present') return `${fmtMon(fd, true)} – ${isIt ? 'oggi' : 'present'}`;
+      const td = parseYM(to);
+      return fd.getFullYear() === td.getFullYear()
+        ? `${fmtMon(fd, false)} – ${fmtMon(td, true)}`
+        : `${fmtMon(fd, true)} – ${fmtMon(td, true)}`;
+    };
+    const parseLink = (mdLink) => {
+      if (!mdLink) return { text: '', url: null };
+      const m = mdLink.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+      return m ? { text: m[1], url: m[2] } : { text: mdLink, url: null };
+    };
 
-    const noteHtml = state.lang === 'it'
-      ? `Il contenuto principale è già nelle sezioni <a class="inline-link" href="/research">Ricerca</a> e <a class="inline-link" href="/about#path">Formazione &amp; Esperienza</a>.`
-      : `Most of the content is already in <a class="inline-link" href="/research">Research</a> and <a class="inline-link" href="/about#path">Education &amp; Experience</a>.`;
+    const updatedStr = fmtIsoDate(cvData.lastUpdated);
+    const openLbl     = isIt ? 'Apri' : 'Open';
+    const dlLbl       = isIt ? 'Scarica' : 'Download';
+    const updLbl      = isIt ? 'aggiornato il' : 'updated';
+    const eduTitle    = isIt ? 'Formazione' : 'Education';
+    const expTitle    = isIt ? 'Esperienza' : 'Experience';
+    const skillsTitle = isIt ? 'Competenze tecniche' : 'Technical skills';
+    const certTitle   = isIt ? 'Certificazioni' : 'Certifications';
+    const thesisLbl   = isIt ? 'Tesi' : 'Thesis';
+    const researchBoxTitle = isIt ? 'Ricerca' : 'Research';
+    const researchMsg = isIt
+      ? 'Pubblicazioni, talk, scuole e software sono nella pagina Ricerca.'
+      : 'Publications, talks, schools and software are on the Research page.';
+    const researchLinkLbl = isIt ? 'Vai a Ricerca →' : 'Go to Research →';
 
-    // SVG icons inline (no external dependency)
-    const iconExternal = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
-    const iconDownload = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
-    const iconCalendar = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
+    // --- education helpers (H31.4) ---
+    const extractEduAbbr = (type) => {
+      const m = type.match(/\(([^)]+)\)/);
+      return m ? m[1] : type;
+    };
+    const buildEduTitle = (type, title) => {
+      const m = type.match(/^Laurea\s+(\S+)/i);
+      if (m) return `Laurea ${m[1].toLowerCase()} in ${title}`;
+      return title;
+    };
+    const eduTagClass = (abbr) => {
+      if (abbr === 'Ph.D.') return 'rs-cv-type-phd';
+      if (/^LM/i.test(abbr)) return 'rs-cv-type-msc';
+      if (/^L-/i.test(abbr)) return 'rs-cv-type-bsc';
+      return '';
+    };
+    const expTagClass = (type) => {
+      const t = type.toLowerCase();
+      if (t.includes('teaching') || t.includes('tutor')) return 'rs-cv-type-teaching';
+      if (t.includes('research') || t.includes('borsa')) return 'rs-cv-type-research';
+      return '';
+    };
 
-    const cvCard = (label, langTag, pdfPath) => `
-      <div class="cv-card">
-        <div class="cv-card-top">
-          <span class="cv-lang-badge">${langTag}</span>
-          <div class="cv-card-doc-icon" aria-hidden="true">
-            <div class="cv-doc-sheet">
-              <div class="cv-doc-line cv-doc-line--title"></div>
-              <div class="cv-doc-line"></div>
-              <div class="cv-doc-line cv-doc-line--short"></div>
-              <div class="cv-doc-line"></div>
-              <div class="cv-doc-line cv-doc-line--short"></div>
+    // --- skill chip mapping (H31.3) ---
+    const LANG_CHIP = {
+      'C/C++': 'cpp', 'Python': 'python', 'Java': 'java', 'Rust': 'rust',
+      'LaTeX': 'latex', 'Matlab': 'matlab', 'JavaScript': 'javascript',
+      'OCaml': 'ocaml', 'R': 'r', 'HTML/CSS': 'html'
+    };
+    const skillChip = (item) => {
+      const lang = LANG_CHIP[item];
+      if (lang) return `<span class="rs-chip rs-chip--lang" data-lang="${lang}">${esc(item)}</span>`;
+      return `<span class="rs-chip rs-chip--tool">${esc(item)}</span>`;
+    };
+
+    const iconOpen = `<svg viewBox="0 0 16 16" fill="none" width="13" height="13" aria-hidden="true"><path d="M6.5 2H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M9 2h5v5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><line x1="14" y1="2" x2="8" y2="8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+    const iconDl   = `<svg viewBox="0 0 16 16" fill="none" width="13" height="13" aria-hidden="true"><path d="M8 2v8m0 0-3-3m3 3 3-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 11v2a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+
+    // H31.5: left col = language label; title = "Curriculum Vitae"; sub = "PDF · updated date"; no EN/IT tag
+    const cvRowHtml = (pdfPath, langLabel) => {
+      const sub = updatedStr ? `PDF · ${updLbl} ${updatedStr}` : 'PDF';
+      return `
+        <div class="rs-row-item">
+          <div class="rs-row rs-row--cv rs-row--cv-dl rs-row--no-hover">
+            <div class="rs-row-date">${esc(langLabel)}</div>
+            <div class="rs-row-main">
+              <span class="rs-row-name">Curriculum Vitae</span>
+              <div class="rs-row-sub">${sub}</div>
+            </div>
+            <div class="rs-cv-btns">
+              <a class="rs-btn rs-btn--doc rs-btn--sm" href="${pdfPath}" target="_blank" rel="noopener">${iconOpen} ${openLbl}</a>
+              <a class="rs-btn rs-btn--code rs-btn--sm" href="${pdfPath}" download>${iconDl} ${dlLbl}</a>
             </div>
           </div>
-          <div class="cv-card-label">${label}</div>
-          <div class="cv-card-meta">PDF</div>
+        </div>`;
+    };
+
+    const education = state.data.education || [];
+    const eduHtml = education.map(e => {
+      const abbr     = extractEduAbbr(e.type || '');
+      const tagCls   = eduTagClass(abbr);
+      const tagHtml  = tagCls ? `<span class="rs-news-kind ${tagCls}">${esc(abbr)}</span>` : '';
+      const dispTitle = buildEduTitle(e.type || '', e.title || '');
+      const sv = parseLink(e.supervisor);
+      const svHtml = sv.url
+        ? `<a class="inline-link" href="${sv.url}" target="_blank" rel="noopener">${esc(sv.text)}</a>`
+        : esc(sv.text);
+      const parts = [esc(e.institution)];
+      if (sv.text) parts.push(svHtml);
+      if (e.finalGrade) parts.push(esc(e.finalGrade));
+      const sub = parts.join(' · ');
+      const thesisHtml = e.thesis ? `<div class="rs-row-sub">${thesisLbl}: ${esc(e.thesis)}</div>` : '';
+      return `
+        <div class="rs-row-item">
+          <div class="rs-row rs-row--cv rs-row--no-hover">
+            <div class="rs-row-date">${esc(fmtEduPeriod(e.from, e.to))}</div>
+            <div class="rs-row-main">
+              <div class="rs-row-title">
+                <span class="rs-row-name">${esc(dispTitle)}</span>
+                ${tagHtml}
+              </div>
+              <div class="rs-row-sub">${sub}</div>
+              ${thesisHtml}
+            </div>
+            <div></div>
+          </div>
+        </div>`;
+    }).join('');
+
+    const experience = state.data.experience || [];
+    const expHtml = experience.map(e => {
+      const tagCls  = expTagClass(e.type || '');
+      const tagHtml = tagCls ? `<span class="rs-news-kind ${tagCls}">${esc(e.type)}</span>` : '';
+      return `
+        <div class="rs-row-item">
+          <div class="rs-row rs-row--cv rs-row--no-hover">
+            <div class="rs-row-date">${esc(fmtExpPeriod(e.from, e.to))}</div>
+            <div class="rs-row-main">
+              <div class="rs-row-title">
+                <span class="rs-row-name">${esc(e.title)}</span>
+                ${tagHtml}
+              </div>
+              <div class="rs-row-sub">${esc(e.company)}</div>
+            </div>
+            <div></div>
+          </div>
+        </div>`;
+    }).join('');
+
+    const skills = state.data.skills || [];
+    const skillsHtml = skills.map(g => `
+      <div class="rs-row-item">
+        <div class="rs-row rs-row--cv rs-row--cv-skills rs-row--no-hover">
+          <div class="rs-row-date">${esc(g.label)}</div>
+          <div class="rs-row-main rs-cv-chips">
+            ${(g.items || []).map(i => skillChip(i)).join('')}
+          </div>
         </div>
-        <div class="cv-card-actions">
-          <a class="cv-card-btn cv-card-btn--primary" href="${pdfPath}" target="_blank" rel="noopener">
-            ${iconExternal} ${openText}
-          </a>
-          <a class="cv-card-btn cv-card-btn--outline" href="${pdfPath}" download>
-            ${iconDownload} ${downloadText}
-          </a>
+      </div>`).join('');
+
+    const certs = state.data.certifications || [];
+    const certHtml = certs.map(c => `
+      <div class="rs-row-item">
+        <div class="rs-row rs-row--cv rs-row--no-hover">
+          <div class="rs-row-date">${esc(String(c.year))}</div>
+          <div class="rs-row-main">
+            <span class="rs-row-name">${esc(c.title)}</span>
+            <div class="rs-row-sub">${esc(c.issuer)}</div>
+          </div>
+          <div></div>
         </div>
-      </div>
-    `;
+      </div>`).join('');
+
+    const secHtml = (titleStr, _count, listHtml) => `
+      <section class="section cv-sec">
+        <div class="rs-sec-header">
+          <h2>${titleStr}</h2>
+        </div>
+        <div class="rs-list">${listHtml}</div>
+      </section>`;
 
     app.innerHTML = `
       ${pageHeaderHTML(title, intro)}
 
-      <section class="section cv-gateway-v2">
+      ${secHtml('Download', 2,
+        cvRowHtml(cvEn, isIt ? 'inglese' : 'English') +
+        cvRowHtml(cvIt, isIt ? 'italiano' : 'Italian')
+      )}
 
-        <div class="cv-cards-row">
-          ${cvCard(enLabel, 'EN', cvEn)}
-          ${cvCard(itLabel, 'IT', cvIt)}
+      ${secHtml(eduTitle, education.length, eduHtml)}
+      ${secHtml(expTitle, experience.length, expHtml)}
+      ${skills.length ? secHtml(skillsTitle, skills.length, skillsHtml) : ''}
+      ${certs.length  ? secHtml(certTitle,   certs.length,  certHtml)  : ''}
+
+      <section class="section cv-research-box">
+        <div class="cv-research-box-text">
+          <strong>${researchBoxTitle}</strong>
+          <p>${researchMsg}</p>
         </div>
-
-        ${updated ? `
-          <div class="cv-updated-v2">
-            ${iconCalendar}
-            <span>${lastUpdatedLabel}: <strong>${updated}</strong></span>
-          </div>
-        ` : ''}
-
-        <p class="cv-note-v2">${noteHtml}</p>
-
+        <a class="rs-btn rs-btn--doc" href="/research">${researchLinkLbl}</a>
       </section>
     `;
   }
@@ -3002,6 +4279,62 @@ li { margin-bottom: .15em; }
     });
 
 
+    // More dropdown (H15)
+    const moreBtn  = $('#moreBtn');
+    const moreMenu = $('#moreMenu');
+
+    const closeMore = () => {
+      if (!moreMenu || moreMenu.hidden) return;
+      moreMenu.hidden = true;
+      moreBtn?.setAttribute('aria-expanded', 'false');
+    };
+
+    const openMore = () => {
+      if (!moreMenu) return;
+      moreMenu.hidden = false;
+      moreBtn?.setAttribute('aria-expanded', 'true');
+    };
+
+    if (moreBtn && moreMenu) {
+      moreBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = !moreMenu.hidden;
+        isOpen ? closeMore() : openMore();
+      });
+
+      // keyboard navigation inside the menu
+      moreBtn.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openMore();
+          moreMenu.querySelector('.nav-more-item')?.focus();
+        }
+      });
+
+      moreMenu.addEventListener('keydown', (e) => {
+        const items = [...$$('.nav-more-item', moreMenu)];
+        const idx   = items.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown') { e.preventDefault(); items[Math.min(idx+1, items.length-1)]?.focus(); }
+        if (e.key === 'ArrowUp')   { e.preventDefault(); if (idx === 0) { closeMore(); moreBtn.focus(); } else items[idx-1]?.focus(); }
+        if (e.key === 'Home')      { e.preventDefault(); items[0]?.focus(); }
+        if (e.key === 'End')       { e.preventDefault(); items[items.length-1]?.focus(); }
+        if (e.key === 'Escape')    { closeMore(); moreBtn.focus(); }
+        if (e.key === 'Tab')       { closeMore(); }
+      });
+
+      // close on click outside
+      document.addEventListener('click', (e) => {
+        if (!moreMenu.hidden && !moreBtn.contains(e.target) && !moreMenu.contains(e.target)) {
+          closeMore();
+        }
+      });
+
+      // close on resize at/below hamburger breakpoint
+      window.addEventListener('resize', () => {
+        if (window.innerWidth <= 1040) closeMore();
+      });
+    }
+
     // Mobile nav (hamburger)
     const navToggle = $('#navToggle');
     const mobileNav = $('#mobileNav');
@@ -3062,7 +4395,7 @@ li { margin-bottom: .15em; }
 
     // If resized to desktop, ensure the mobile menu is closed
     window.addEventListener('resize', () => {
-      if (window.innerWidth > 1000 && mobileNav && navToggle) {
+      if (window.innerWidth > 1040 && mobileNav && navToggle) {
         mobileNav.classList.remove('open');
         mobileNav.setAttribute('aria-hidden', 'true');
         navToggle.setAttribute('aria-expanded', 'false');
@@ -3098,20 +4431,6 @@ li { margin-bottom: .15em; }
       });
     });
 
-    // Post card click/keyboard (event delegation, CSP-safe)
-    document.addEventListener('click', (e) => {
-      const card = e.target.closest('.post-flat-item[role="link"]');
-      if (!card || e.target.closest('a')) return;
-      const link = card.querySelector('.post-flat-link');
-      if (link) navigate(link.getAttribute('href'));
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter') return;
-      const card = e.target.closest('.post-flat-item[role="link"]');
-      if (!card) return;
-      const link = card.querySelector('.post-flat-link');
-      if (link) navigate(link.getAttribute('href'));
-    });
 
     // Initial render
     onRouteChange();

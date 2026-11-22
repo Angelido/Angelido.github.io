@@ -134,9 +134,9 @@ Un buon algoritmo di compressione deve bilanciare, insomma, un alto rapporto di 
 
 Prima di ogni altro formalismo, vale la pena fissare un principio intuitivo che guida ogni schema di compressione esistente, indipendentemente dal paradigma: la *golden rule* della compressione, il criterio cardine che ogni algoritmo cerca in qualche modo di seguire.
 
-> *Data una sequenza $S$ da comprimere, i simboli che occorrono più frequentemente in $S$ dovrebbero essere codificati con sequenze di bit più corte, mentre quelli meno frequenti in $S$ dovrebbero ricevere codeword più lunghe.*
->
-> — Golden Rule
+:::principle[Golden Rule]
+Data una sequenza $S$ da comprimere, i simboli che occorrono più frequentemente in $S$ dovrebbero essere codificati con sequenze di bit più corte, mentre quelli meno frequenti in $S$ dovrebbero ricevere codeword più lunghe.
+:::
 
 Un testo in inglese non è una sequenza casuale di caratteri: la lettera E è più frequente della Z, la parola "the" più frequente di "xylophone", una frase ben formata è più prevedibile di una sequenza casuale di parole. La compressione, in un certo senso, è l'arte di sfruttare sistematicamente questa prevedibilità, usando meno bit per le parti più prevedibili.
 

@@ -1,0 +1,13 @@
+{
+  "_comment": "Tag dei post: i 'types' dicono di cosa parla il post e sono colorati (4 famiglie di colore); tutti gli altri tag sono argomenti (chip grigie). Valore = famiglia di colore.",
+  "types": {
+    "notes": "doc",
+    "case-study": "doc",
+    "github": "code",
+    "travel": "travel",
+    "talk": "event",
+    "workshop": "event",
+    "summer-school": "event",
+    "welcome": "neutral"
+  }
+}

@@ -133,9 +133,9 @@ A good compression algorithm must, in short, balance a high compression ratio wi
 
 Before any further formalism, it is worth fixing an intuitive principle that guides every existing compression scheme, regardless of the paradigm: the *golden rule* of compression, the core criterion that every algorithm tries, in some way, to follow.
 
-> *Given a sequence $S$ to compress, symbols that occur more frequently in $S$ should be encoded with shorter bit sequences, while less frequent symbols in $S$ should receive longer codewords.*
->
-> — Golden Rule
+:::principle[Golden Rule]
+Given a sequence $S$ to compress, symbols that occur more frequently in $S$ should be encoded with shorter bit sequences, while less frequent symbols in $S$ should receive longer codewords.
+:::
 
 A text in English is not a random sequence of characters: the letter E is more frequent than Z, the word "the" more frequent than "xylophone", a well-formed sentence more predictable than a random sequence of words. Compression, in a sense, is the art of systematically exploiting this predictability, using fewer bits for the more predictable parts.
 

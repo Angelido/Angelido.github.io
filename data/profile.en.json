@@ -1,5 +1,7 @@
 {
   "name": "Angelo Nardone",
   "department": "[Department of Computer Science](https://di.unipi.it/en/)",
-  "university": "University of Pisa"
+  "university": "University of Pisa",
+  "statement": "I work on lossless compression of text and source code: how far can data shrink without losing a single symbol? I combine string algorithms with language models, from LLMs to diffusion models, to push the limits of compression.",
+  "room": "299"
 }

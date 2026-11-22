@@ -28,7 +28,7 @@ Infine, è stata un'esperienza importante poter presentare il mio lavoro *"Lossl
 Quest'esperienza è stata molto più delle lezioni seguite e dei temi affrontati: per diversi aspetti è stata una grande esperienza personale, oltre che professionale. È stato il primo viaggio fatto con i colleghi — da Pisa eravamo in sei — ed è stato davvero divertente (e a tratti tragicomico, continuate a leggere per credere) condividere il viaggio con Matteo, Saul (*Raul*), Andrea, Antonino (*Giovannino*) e Cristiano (*Tiziano*). Non solo ho potuto passare del tempo e conoscere meglio i colleghi di dipartimento, ma ho anche fatto amicizia e stretto rapporti con molti ragazzi provenienti da altre realtà, universitarie e non: alla scuola era presente anche una delegazione aziendale, e questo doppio risvolto, accademico e industriale, ha contribuito ad arricchire ulteriormente l'esperienza. Posso dire con certezza che, alla fine, mi porto dietro più le persone conosciute che le nozioni specifiche — e magari l'anno prossimo i colleghi da Salerno ci organizzano una bella conferenza in Costiera Amalfitana...
 
 <figure style="text-align: center;">
-  <img src="/assets/img/[2026]_LipariGroup.JPG" alt="Foto di gruppo dei partecipanti alla summer school." />
+  <img src="/assets/img/[2026]_LipariGroup.webp" alt="Foto di gruppo dei partecipanti alla summer school." />
   <figcaption><em>Foto di gruppo dei partecipanti, con il mare e il centro di Lipari sullo sfondo.</em></figcaption>
 </figure>
 

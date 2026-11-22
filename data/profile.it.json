@@ -1,5 +1,7 @@
 {
   "name": "Angelo Nardone",
   "department": "[Dipartimento di Informatica](https://di.unipi.it/)",
-  "university": "Università di Pisa"
+  "university": "Università di Pisa",
+  "statement": "Mi occupo di compressione lossless di testo e codice sorgente: fin dove si può ridurre un dato senza perdere nemmeno un simbolo? Combino algoritmi su stringhe e modelli linguistici, dai LLM ai modelli di diffusione, per spingere i limiti della compressione.",
+  "room": "299"
 }

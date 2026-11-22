@@ -1,0 +1,33 @@
+{
+  "albums": [
+    {
+      "week": "2026-11-23",
+      "title": "Is This It",
+      "artist": "The Strokes",
+      "year": 2001,
+      "note": {
+        "en": "The debut that brought indie rock back. For me, the best first album a band has ever made.",
+        "it": "L'esordio che ha riportato in vita l'indie rock. Per me, il miglior primo disco di sempre."
+      },
+      "cover": "assets/picks/albums/2026-11-23.webp",
+      "rating": 10
+    }
+  ],
+  "books": [
+    {
+      "week": "2026-11-23",
+      "title": {
+        "en": "A Wild Sheep Chase",
+        "it": "Nel segno della pecora"
+      },
+      "author": "Haruki Murakami",
+      "year": 1982,
+      "note": {
+        "en": "His first full-length novel, and one of his lesser-known. I picked it for how it felt to read.",
+        "it": "Il suo primo romanzo lungo, e uno dei meno conosciuti. L'ho scelto per le sensazioni che mi ha dato leggendolo."
+      },
+      "cover": "assets/picks/books/2026-11-23.webp",
+      "rating": 9.5
+    }
+  ]
+}

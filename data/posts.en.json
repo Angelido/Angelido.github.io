@@ -4,54 +4,89 @@
     "title": "Hello, World! 👋",
     "date": "2026-02-01",
     "abstract": "Welcome to my personal academic page. Here is a brief overview of what you will find here.",
-    "tags": ["welcome"],
+    "tags": [
+      "welcome"
+    ],
     "image": "",
     "content": "posts/hello_world.en.md",
-    "showToc": false
+    "showToc": false,
+    "readMins": 2
   },
   {
     "id": "sequences-london-2026",
     "title": "Sequences in London 2026",
     "date": "2026-02-10",
     "abstract": "My first talk abroad, at Sequences in London. Research, new connections, and a return to London.",
-    "tags": ["travel", "workshop", "algorithms", "talk"],
+    "tags": [
+      "travel",
+      "workshop",
+      "algorithms",
+      "talk"
+    ],
     "image": "assets/img/[2026]_London.jpg",
     "content": "posts/Sequences2026.en.md",
     "showToc": false,
-    "related": ["lipari-school-2026"]
+    "related": [
+      "lipari-school-2026"
+    ],
+    "thumb": "assets/img/thumbs/london.webp",
+    "readMins": 4
   },
   {
     "id": "bentley_mcilroy",
     "title": "The Bentley–McIlroy Compression Algorithm",
     "date": "2026-03-08",
     "abstract": "A brief overview of the Bentley–McIlroy algorithm for lossless compression based on long repeated substrings.",
-    "tags": ["notes", "case-study", "lossless-compression", "algorithms", "github"],
+    "tags": [
+      "notes",
+      "case-study",
+      "lossless-compression",
+      "algorithms",
+      "github"
+    ],
     "image": "",
     "content": "posts/bentley_mcilroy.en.md",
     "showToc": true,
-    "printable": true
+    "printable": true,
+    "readMins": 17
   },
   {
     "id": "lipari-school-2026",
     "title": "Lipari School 2026 on Agentic AI",
     "date": "2026-07-31",
     "abstract": "A week at the Lipari School, between agentic AI, volcanic islands, and unexpected twists.",
-    "tags": ["travel", "summer-school", "artificial-intelligence", "talk"],
-    "image": "assets/img/[2026]_LipariGroup.JPG",
+    "tags": [
+      "travel",
+      "summer-school",
+      "artificial-intelligence",
+      "talk"
+    ],
+    "image": "assets/img/[2026]_LipariGroup.webp",
     "content": "posts/Lipari2026.en.md",
     "showToc": true,
-    "related": ["sequences-london-2026"]
+    "related": [
+      "sequences-london-2026"
+    ],
+    "thumb": "assets/img/thumbs/lipari-group.webp",
+    "readMins": 7
   },
   {
     "id": "entropy-and-compression",
     "title": "Entropy and Lossless Compression",
     "date": "2026-08-04",
     "abstract": "Shannon's entropy as the theoretical limit of lossless compression, and how the main algorithmic families measure up to it.",
-    "tags": ["notes", "lossless-compression", "algorithms"],
+    "tags": [
+      "notes",
+      "lossless-compression",
+      "algorithms"
+    ],
     "image": "",
     "content": "posts/entropy.en.md",
     "showToc": true,
     "printable": true,
-    "related": ["bentley_mcilroy"]
+    "related": [
+      "bentley_mcilroy"
+    ],
+    "readMins": 43
   }
 ]

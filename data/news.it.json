@@ -1,0 +1,72 @@
+[
+  {
+    "date": "2026-11-23",
+    "kind": "update",
+    "title": "Novità: Weekly picks",
+    "description": "Ogni settimana consiglio un album e un libro a cui tengo. Sono online i primi consigli.",
+    "link": "/picks"
+  },
+  {
+    "date": "2026-11-16",
+    "kind": "teaching",
+    "title": "Lezione di Algorithm Engineering",
+    "description": "Ho tenuto una lezione nel corso di Algorithm Engineering."
+  },
+  {
+    "date": "2026-11-10",
+    "kind": "update",
+    "title": "Nuovo ufficio",
+    "description": "Mi sono spostato dalla stanza 304 alla stanza 299, Dipartimento di Informatica."
+  },
+  {
+    "date": "2026-10-15",
+    "kind": "update",
+    "title": "Proposta di progetto di dottorato",
+    "description": "Ho presentato la mia proposta di progetto per il passaggio d’anno di dottorato."
+  },
+  {
+    "date": "2026-10-09",
+    "kind": "talk",
+    "title": "Talk ad AIxIA 2026",
+    "description": "AIxIA 2026 · Perugia, Italia",
+    "link": "/research/llm-source-code-compression"
+  },
+  {
+    "date": "2026-10-05",
+    "kind": "travel",
+    "title": "A Perugia per AIxIA 2026",
+    "description": "24ª conferenza dell’Associazione Italiana per l’Intelligenza Artificiale · 5–9 ottobre"
+  },
+  {
+    "date": "2026-06-28",
+    "kind": "travel",
+    "title": "A Lipari per la Summer School",
+    "description": "Lipari School on Computational Complex and Social Systems · 28 giugno – 5 luglio",
+    "link": "/posts/lipari-school-2026"
+  },
+  {
+    "date": "2026-04-10",
+    "kind": "talk",
+    "title": "Talk al seminario Pesaresi",
+    "description": "Seminari Mauriana Pesaresi · Pisa, Italia"
+  },
+  {
+    "date": "2026-02-05",
+    "kind": "talk",
+    "title": "Talk a Sequences in London 2026",
+    "description": "Sequences 2026 · Londra, Regno Unito",
+    "link": "/posts/sequences-london-2026"
+  },
+  {
+    "date": "2026-02-04",
+    "kind": "travel",
+    "title": "A Londra per Sequences 2026",
+    "description": "4–9 febbraio 2026"
+  },
+  {
+    "date": "2026-01-21",
+    "kind": "talk",
+    "title": "Talk al workshop inaugurale di A3Lab",
+    "description": "A3Lab inaugural workshop · Pisa, Italia"
+  }
+]

@@ -1,0 +1,72 @@
+[
+  {
+    "date": "2026-11-23",
+    "kind": "update",
+    "title": "New: Weekly picks",
+    "description": "Every week I recommend an album and a book that matter to me. The first picks are up.",
+    "link": "/picks"
+  },
+  {
+    "date": "2026-11-16",
+    "kind": "teaching",
+    "title": "Lecture in Algorithm Engineering",
+    "description": "Gave a lecture in the Algorithm Engineering course."
+  },
+  {
+    "date": "2026-11-10",
+    "kind": "update",
+    "title": "New office",
+    "description": "Moved from room 304 to room 299, Department of Computer Science."
+  },
+  {
+    "date": "2026-10-15",
+    "kind": "update",
+    "title": "PhD project proposal",
+    "description": "Presented my project proposal for the yearly PhD progression review."
+  },
+  {
+    "date": "2026-10-09",
+    "kind": "talk",
+    "title": "Talk at AIxIA 2026",
+    "description": "AIxIA 2026 · Perugia, Italy",
+    "link": "/research/llm-source-code-compression"
+  },
+  {
+    "date": "2026-10-05",
+    "kind": "travel",
+    "title": "In Perugia for AIxIA 2026",
+    "description": "24th conference of the Italian Association for Artificial Intelligence · October 5–9"
+  },
+  {
+    "date": "2026-06-28",
+    "kind": "travel",
+    "title": "In Lipari for the Summer School",
+    "description": "Lipari School on Computational Complex and Social Systems · June 28 – July 5",
+    "link": "/posts/lipari-school-2026"
+  },
+  {
+    "date": "2026-04-10",
+    "kind": "talk",
+    "title": "Talk at the Pesaresi seminar",
+    "description": "Mauriana Pesaresi seminar series · Pisa, Italy"
+  },
+  {
+    "date": "2026-02-05",
+    "kind": "talk",
+    "title": "Talk at Sequences in London 2026",
+    "description": "Sequences 2026 · London, United Kingdom",
+    "link": "/posts/sequences-london-2026"
+  },
+  {
+    "date": "2026-02-04",
+    "kind": "travel",
+    "title": "In London for Sequences 2026",
+    "description": "February 4–9, 2026"
+  },
+  {
+    "date": "2026-01-21",
+    "kind": "talk",
+    "title": "Talk at the A3Lab inaugural workshop",
+    "description": "A3Lab inaugural workshop · Pisa, Italy"
+  }
+]

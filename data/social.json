@@ -16,7 +16,7 @@
   {
     "id": "email",
     "label": "Email",
-    "href": "mailto:angelo.nardone17@gmail.com",
+    "href": "mailto:angelo.nardone@phd.unipi.it",
     "icon": "mail.svg",
     "newTab": false
   },
@@ -32,6 +32,13 @@
     "label": "Google Scholar",
     "href": "https://scholar.google.com/citations?user=C2QAXR4AAAAJ",
     "icon": "scholar_new.svg",
+    "newTab": true
+  },
+  {
+    "id": "arxiv",
+    "label": "arXiv",
+    "href": "https://arxiv.org/search/?searchtype=author&query=Nardone%2C+Angelo",
+    "icon": "",
     "newTab": true
   }
 ]

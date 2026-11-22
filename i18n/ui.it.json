@@ -9,7 +9,10 @@
     "research": "Ricerca",
     "experience": "Formazione & Esperienza",
     "cv": "CV",
-    "map": "Mappa"
+    "map": "Mappa",
+    "more": "Altro",
+    "news": "News",
+    "picks": "Weekly picks"
   },
   "home": {
     "aboutTitle": "Chi sono",
@@ -17,7 +20,7 @@
   },
   "aboutPage": {
     "title": "Chi sono",
-    "intro": " ",
+    "intro": "Dottorando a Pisa, mi occupo di compressione lossless di testo e codice sorgente.",
     "pathTitle": "Formazione ed esperienza"
   },
   "postsPage": {

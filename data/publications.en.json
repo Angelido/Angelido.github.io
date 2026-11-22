@@ -1,5 +1,6 @@
 [
   {
+    "id": "diffuse-to-compress",
     "title": "Diffuse to Compress: Leveraging Diffusion LMs for Lossless Compression",
     "authors": "Angelo Nardone, Paolo Ferragina",
     "type": "Preprint",
@@ -27,9 +28,11 @@
         "url": "assets/pdf/diffuse_to_compress2026-arXiv.pdf"
       }
     ],
-    "bibtex": "@misc{nardone2026diffusetocompress,\n  title        = {Diffuse to Compress: Leveraging Diffusion {LM}s for Lossless Compression},\n  author       = {Angelo Nardone and Paolo Ferragina},\n  year         = {2026},\n  eprint       = {2608.11249},\n  archivePrefix = {arXiv},\n  primaryClass = {cs.IT},\n  url          = {https://arxiv.org/abs/2608.11249}\n}"
+    "bibtex": "@misc{nardone2026diffusetocompress,\n  title        = {Diffuse to Compress: Leveraging Diffusion {LM}s for Lossless Compression},\n  author       = {Angelo Nardone and Paolo Ferragina},\n  year         = {2026},\n  eprint       = {2608.11249},\n  archivePrefix = {arXiv},\n  primaryClass = {cs.IT},\n  url          = {https://arxiv.org/abs/2608.11249}\n}",
+    "featured": true
   },
   {
+    "id": "llm-source-code-compression",
     "title": "LLM-Based Source Code Compression via Thresholded Symbol Ranking",
     "authors": "Angelo Nardone, Paolo Ferragina",
     "venue": "24th International Conference of the Italian Association for Artificial Intelligence",
@@ -72,9 +75,11 @@
         "url": "assets/pdf/aixia2026-paper-v1.pdf"
       }
     ],
-    "bibtex": "@inproceedings{nardone2026llm,\n  title={LLM-Based Source Code Compression via Thresholded Symbol Ranking},\n  author={Nardone, Angelo and Ferragina, Paolo},\n  booktitle={International Conference of the Italian Association for Artificial Intelligence},\n  pages={466--480},\n  year={2026},\n  organization={Springer},\n  doi={10.1007/978-3-032-40774-0_34}\n}"
+    "bibtex": "@inproceedings{nardone2026llm,\n  title={LLM-Based Source Code Compression via Thresholded Symbol Ranking},\n  author={Nardone, Angelo and Ferragina, Paolo},\n  booktitle={International Conference of the Italian Association for Artificial Intelligence},\n  pages={466--480},\n  year={2026},\n  organization={Springer},\n  doi={10.1007/978-3-032-40774-0_34}\n}",
+    "featured": true
   },
   {
+    "id": "mieo-cardiovascular",
     "title": "MIEO: encoding clinical data to enhance cardiovascular event prediction",
     "authors": "Davide Borghini, Davide Marchi, Angelo Nardone, Giordano Scerra, Silvia Giulia Galfrè, Alessandro Pingitore, Giuseppe Prencipe, Corrado Priami, Alina Sîrbu",
     "venue": "International Conference on Computational Intelligence Methods for Bioinformatics and Biostatistics",

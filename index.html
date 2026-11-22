@@ -27,12 +27,14 @@
   <meta property="og:description" content="Profilo accademico, pubblicazioni e interessi personali." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://angelido.github.io/" />
-  <meta property="og:image" content="https://angelido.github.io/assets/img/personal_cut.jpeg" />
+  <meta property="og:image" content="https://angelido.github.io/assets/img/og-image.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
 
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Angelo Nardone" />
   <meta name="twitter:description" content="Profilo accademico, pubblicazioni e interessi personali." />
-  <meta name="twitter:image" content="https://angelido.github.io/assets/img/personal_cut.jpeg" />
+  <meta name="twitter:image" content="https://angelido.github.io/assets/img/og-image.jpg" />
 
   <!-- =========================
        Styles
@@ -72,12 +74,29 @@
 
         <!-- Desktop navigation -->
         <nav class="primary-nav" aria-label="Sezioni">
-          <a href="/home" class="nav-item" data-route="/home" data-i18n="nav.home">Home</a>
-          <a href="/about" class="nav-item" data-route="/about" data-i18n="nav.about">About me</a>
-          <a href="/posts" class="nav-item" data-route="/posts" data-i18n="nav.posts">Posts</a>
+          <a href="/home"     class="nav-item" data-route="/home"     data-i18n="nav.home">Home</a>
+          <a href="/about"    class="nav-item" data-route="/about"    data-i18n="nav.about">About me</a>
           <a href="/research" class="nav-item" data-route="/research" data-i18n="nav.research">Research</a>
-          <a href="/cv" class="nav-item" data-route="/cv" data-i18n="nav.cv">CV</a>
-          <a href="/map" class="nav-item" data-route="/map" data-i18n="nav.map">Map</a>
+          <a href="/posts"    class="nav-item" data-route="/posts"    data-i18n="nav.posts">Posts</a>
+          <a href="/cv"       class="nav-item" data-route="/cv"       data-i18n="nav.cv">CV</a>
+          <a href="/map"      class="nav-item" data-route="/map"      data-i18n="nav.map">Map</a>
+          <!-- More dropdown (News + Weekly picks) -->
+          <div class="nav-more-wrap">
+            <button class="nav-item nav-more" id="moreBtn"
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    aria-controls="moreMenu">
+              <span data-i18n="nav.more">More</span>
+              <svg class="nav-more-chevron" viewBox="0 0 10 6" fill="none" aria-hidden="true" width="10" height="6">
+                <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <div id="moreMenu" class="nav-more-menu" role="menu" aria-label="More" hidden>
+              <a href="/news"  class="nav-more-item" role="menuitem" data-route="/news"  data-i18n="nav.news">News</a>
+              <a href="/picks" class="nav-more-item" role="menuitem" data-route="/picks" data-i18n="nav.picks">Weekly picks</a>
+            </div>
+          </div>
         </nav>
       </div>
 
@@ -150,12 +169,16 @@
      data-i18n-attr="aria-label"
      aria-hidden="true"
   >
-    <a href="/home" class="nav-item" data-route="/home" data-i18n="nav.home">Home</a>
-    <a href="/about" class="nav-item" data-route="/about" data-i18n="nav.about">About me</a>
-    <a href="/posts" class="nav-item" data-route="/posts" data-i18n="nav.posts">Posts</a>
+    <a href="/home"     class="nav-item" data-route="/home"     data-i18n="nav.home">Home</a>
+    <a href="/about"    class="nav-item" data-route="/about"    data-i18n="nav.about">About me</a>
     <a href="/research" class="nav-item" data-route="/research" data-i18n="nav.research">Research</a>
-    <a href="/cv" class="nav-item" data-route="/cv" data-i18n="nav.cv">CV</a>
-    <a href="/map" class="nav-item" data-route="/map" data-i18n="nav.map">Map</a>
+    <a href="/posts"    class="nav-item" data-route="/posts"    data-i18n="nav.posts">Posts</a>
+    <a href="/cv"       class="nav-item" data-route="/cv"       data-i18n="nav.cv">CV</a>
+    <a href="/map"      class="nav-item" data-route="/map"      data-i18n="nav.map">Map</a>
+    <!-- More section label (non-interactive) -->
+    <div class="mobile-nav-label" aria-hidden="true" data-i18n="nav.more">More</div>
+    <a href="/news"  class="nav-item nav-item--sub" data-route="/news"  data-i18n="nav.news">News</a>
+    <a href="/picks" class="nav-item nav-item--sub" data-route="/picks" data-i18n="nav.picks">Weekly picks</a>
   </nav>
 
   <!-- =========================================================

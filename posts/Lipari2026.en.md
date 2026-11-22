@@ -28,7 +28,7 @@ Finally, it was an important experience to present my own work, *"Lossless text 
 This experience was about much more than the lectures and topics covered: in many ways, it was as much a personal experience as a professional one. It was the first trip I'd taken with colleagues — six of us traveled from Pisa — and it was genuinely fun (and at times tragicomic, keep reading to see why) sharing the trip with Matteo, Saul (*Raul*), Andrea, Antonino (*Giovannino*), and Cristiano (*Tiziano*). Not only did I get to spend time with and get to know my department colleagues better, but I also made friends and built connections with many people from other backgrounds, academic and otherwise: a corporate delegation was also present at the school, and this dual dimension — academic and industrial — helped enrich the experience even further. I can say with certainty that, in the end, I'm taking home the people I met more than the specific notions I learned — and maybe next year our colleagues from Salerno will organize a nice conference on the Amalfi Coast...
 
 <figure style="text-align: center;">
-  <img src="/assets/img/[2026]_LipariGroup.JPG" alt="Group photo of the summer school participants." />
+  <img src="/assets/img/[2026]_LipariGroup.webp" alt="Group photo of the summer school participants." />
   <figcaption><em>Group photo of the participants, with the sea and the center of Lipari in the background.</em></figcaption>
 </figure>
 

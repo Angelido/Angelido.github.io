@@ -9,7 +9,10 @@
     "research": "Research",
     "experience": "Education & Experience",
     "cv": "CV",
-    "map": "Map"
+    "map": "Map",
+    "more": "More",
+    "news": "News",
+    "picks": "Weekly picks"
   },
   "home": {
     "aboutTitle": "About me",
@@ -17,7 +20,7 @@
   },
   "aboutPage": {
     "title": "About me",
-    "intro": " ",
+    "intro": "PhD student in Pisa, working on lossless compression of text and source code.",
     "pathTitle": "Education and experience"
   },
   "postsPage": {
