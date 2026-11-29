@@ -4445,3 +4445,13 @@ html[data-theme="dark"] mark{
   }
 }
 
+
+/* Weekly picks: on small screens show the full note (no 2-line clamp) */
+@media (max-width: 600px){
+  .rs-pick-row-text .rs-row-abstract,
+  .rs-pick-note{
+    display: block;
+    -webkit-line-clamp: unset;
+    overflow: visible;
+  }
+}

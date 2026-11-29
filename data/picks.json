@@ -11,6 +11,18 @@
       },
       "cover": "assets/picks/albums/2026-11-23.webp",
       "rating": 10
+    },
+    {
+      "week": "2026-11-30",
+      "title": "Dopamine Chamber",
+      "artist": "Fontaines D.C.",
+      "year": 2026,
+      "note": {
+        "en": "The Irish band's fifth album and, for me, one of the best of 2026: darker and more synthetic, with vintage synths and strings.",
+        "it": "Quinto album della band irlandese e, per me, uno dei migliori del 2026: più scuro e sintetico, tra synth d'epoca e archi."
+      },
+      "cover": "assets/picks/albums/2026-11-30.webp",
+      "rating": 8
     }
   ],
   "books": [
@@ -28,6 +40,22 @@
       },
       "cover": "assets/picks/books/2026-11-23.webp",
       "rating": 9.5
+    },
+    {
+      "week": "2026-11-30",
+      "title": {
+        "en": "Solaris",
+        "it": "Solaris"
+      },
+      "author": "Stanisław Lem",
+      "authorUrl": "https://it.wikipedia.org/wiki/Stanis%C5%82aw_Lem",
+      "year": 1961,
+      "note": {
+        "en": "An alien ocean that can't be understood and sends our own memories back at us. I paired it with the album for the same unease.",
+        "it": "Un oceano alieno che non si lascia capire e ci rimanda i nostri ricordi. L'ho accostato al disco per la stessa inquietudine."
+      },
+      "cover": "assets/picks/books/2026-11-30.webp",
+      "rating": 7.5
     }
   ]
 }
