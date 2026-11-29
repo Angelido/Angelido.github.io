@@ -4455,3 +4455,8 @@ html[data-theme="dark"] mark{
     overflow: visible;
   }
 }
+
+/* Home "Questa settimana": cover starts below the Album/Libro label, level with the title */
+.rs-pick-tile > .rs-pick-cover{
+  margin-top: 1.2rem;
+}
