@@ -19,7 +19,7 @@ Le lezioni sono state estremamente formative. Ho trovato particolarmente interes
 Infine, è stata un'esperienza importante poter presentare il mio lavoro *"Lossless text compression using LLMs"* davanti a tutti i partecipanti, speaker inclusi, durante il pomeriggio dedicato ai dottorandi. In questa sessione, aperta appunto da Cotè e Pybus, ogni dottorando ha avuto l'opportunità di presentare brevemente il proprio lavoro, favorendo scambi di idee, domande e consigli tra i partecipanti. Un'occasione preziosa per fare le ossa davanti a un pubblico così qualificato.
 
 <figure style="text-align: center;">
-  <img src="/assets/img/[2026]_LipariPresentation.jpg" alt="Foto di me mentre presento il mio lavoro." />
+  <img src="/assets/img/[2026]_LipariPresentation.webp" width="1616" height="1080" loading="lazy" decoding="async" alt="Foto di me mentre presento il mio lavoro." />
   <figcaption><em>Mentre presento il mio lavoro "Lossless text compression using LLMs" ai partecipanti della scuola, nel pomeriggio dedicato ai dottorandi.</em></figcaption>
 </figure>
 
@@ -28,7 +28,7 @@ Infine, è stata un'esperienza importante poter presentare il mio lavoro *"Lossl
 Quest'esperienza è stata molto più delle lezioni seguite e dei temi affrontati: per diversi aspetti è stata una grande esperienza personale, oltre che professionale. È stato il primo viaggio fatto con i colleghi — da Pisa eravamo in sei — ed è stato davvero divertente (e a tratti tragicomico, continuate a leggere per credere) condividere il viaggio con Matteo, Saul (*Raul*), Andrea, Antonino (*Giovannino*) e Cristiano (*Tiziano*). Non solo ho potuto passare del tempo e conoscere meglio i colleghi di dipartimento, ma ho anche fatto amicizia e stretto rapporti con molti ragazzi provenienti da altre realtà, universitarie e non: alla scuola era presente anche una delegazione aziendale, e questo doppio risvolto, accademico e industriale, ha contribuito ad arricchire ulteriormente l'esperienza. Posso dire con certezza che, alla fine, mi porto dietro più le persone conosciute che le nozioni specifiche — e magari l'anno prossimo i colleghi da Salerno ci organizzano una bella conferenza in Costiera Amalfitana...
 
 <figure style="text-align: center;">
-  <img src="/assets/img/[2026]_LipariGroup.webp" alt="Foto di gruppo dei partecipanti alla summer school." />
+  <img src="/assets/img/[2026]_LipariGroup.webp" width="1600" height="1067" loading="lazy" decoding="async" alt="Foto di gruppo dei partecipanti alla summer school." />
   <figcaption><em>Foto di gruppo dei partecipanti, con il mare e il centro di Lipari sullo sfondo.</em></figcaption>
 </figure>
 
@@ -39,7 +39,7 @@ A chiudere il cerchio degli elementi positivi di questi giorni c'è certamente l
 Infine, le gite sono state la parte più bella di tutte. Oltre a soggiornare a Lipari, un'isola splendida in un arcipelago meraviglioso come quello delle Eolie, abbiamo potuto visitare anche l'isola di Salina durante il tour sociale e l'isola di Vulcano durante la cena sociale, dove abbiamo scalato il cratere: un'esperienza unica, poter vedere da vicino la bocca del vulcano e i gas che ne fuoriuscivano — un'isola che, curiosamente, dà il nome a tutti i vulcani del mondo, poiché la leggenda narra che qui vivesse il dio romano del fuoco. Prima di ripartire, abbiamo trascorso anche qualche giorno a Catania: una città fantastica, resa magica dallo sguardo attento dell'Etna e piena di gente straordinariamente generosa. Un'esperienza che, per tutti questi aspetti, faticherò a dimenticare.
 
 <figure style="text-align: center;">
-  <img src="/assets/img/[2026]_LipariFaraglioni.JPG" alt="I faraglioni di Lipari." />
+  <img src="/assets/img/[2026]_LipariFaraglioni.webp" width="1600" height="1205" loading="lazy" decoding="async" alt="I faraglioni di Lipari." />
   <figcaption><em>I faraglioni di Lipari al tramonto: qui, qualche mese prima, Christopher Nolan ha girato alcune scene della sua Odissea, tra cui quelle di Scilla e Cariddi.</em></figcaption>
 </figure>
 

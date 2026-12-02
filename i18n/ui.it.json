@@ -115,5 +115,8 @@
   },
   "theme": {
     "toggle": "Cambia tema"
+  },
+  "a11y": {
+    "skip": "Vai al contenuto"
   }
 }

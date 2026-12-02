@@ -24,6 +24,10 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
+  // H42.3 / H43: helpers for respecting prefers-reduced-motion
+  const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const scrollBehavior = () => prefersReducedMotion() ? 'auto' : 'smooth';
+
   /* =========================================================
      Small UI utilities
   ========================================================== */
@@ -40,11 +44,16 @@
     };
   }
 
+  // H46.1: load Shiki on demand — memoized, falls back to plain <pre> on failure
+  let _shikiPromise = null;
+  const loadShiki = () => _shikiPromise || (_shikiPromise =
+    import('https://esm.sh/shiki@1.29.2')
+      .then(m => m.codeToHtml)
+      .catch(() => null)
+  );
+
   async function highlightCodeWithShiki(code, lang) {
-    if (!window.shikiCodeToHtml && window._shikiReady) {
-      await window._shikiReady;
-    }
-    const shiki = window.shikiCodeToHtml;
+    const shiki = await loadShiki();
     if (!shiki) {
       return `<pre><code>${String(code)
         .replace(/&/g, '&amp;')
@@ -233,7 +242,10 @@
     onRouteChange();
   }
 
-  function onRouteChange() {
+  // H42.2: track first load so we don't steal focus on initial page render
+  let _firstLoad = true;
+
+  async function onRouteChange(noFocus = false) {
     const path = parsePath();
 
     // Close More dropdown on any navigation
@@ -246,26 +258,49 @@
     // Dynamic post route: /posts/<id>
     if (path.startsWith('/posts/') && path.split('/').length >= 3) {
       const postId = decodeURIComponent(path.split('/')[2] || '');
-      renderPostDetail(postId);
+      await renderPostDetail(postId);
       updateActiveNavLinks();
       window.scrollTo(0, 0);
+      _manageFocus(noFocus);
       return;
     }
 
     // Dynamic pub detail route: /research/<id>
     if (!routes[path] && path.startsWith('/research/') && path.split('/').length >= 3) {
       const pubId = decodeURIComponent(path.split('/')[2] || '');
-      renderPubDetail(pubId);
+      await renderPubDetail(pubId);
       updateActiveNavLinks();
       window.scrollTo(0, 0);
+      _manageFocus(noFocus);
       return;
     }
 
     const view = routes[path] || renderNotFound;
 
-    view();
+    await view();
     updateActiveNavLinks();
     window.scrollTo(0, 0);
+    _manageFocus(noFocus);
+  }
+
+  // H42.2: move focus to h1 (or #app) after each navigation, except first load / noFocus
+  function _manageFocus(noFocus) {
+    if (_firstLoad) { _firstLoad = false; return; }
+    if (noFocus) return;
+    const h1 = $('#app h1');
+    const statusEl = $('#routeStatus');
+    if (h1) {
+      h1.tabIndex = -1;
+      h1.focus({ preventScroll: true });
+    } else {
+      const app = $('#app');
+      if (app) app.focus({ preventScroll: true });
+      // only announce via live region when no h1 was available
+      if (statusEl) {
+        statusEl.textContent = '';
+        setTimeout(() => { statusEl.textContent = document.title; }, 100);
+      }
+    }
   }
 
   /* =========================================================
@@ -430,7 +465,58 @@
     return html;
   }
 
+  // H46.2: load marked + DOMPurify (always) and KaTeX (only when math present)
+  let _mdLibsPromise = null;
+  let _mathLibsPromise = null;
+
+  function loadMarkdownLibs(needsMath) {
+    if (!_mdLibsPromise) {
+      _mdLibsPromise = new Promise((resolve, reject) => {
+        let loaded = 0;
+        const done = () => { if (++loaded === 2) resolve(); };
+        const fail = () => reject(new Error('MD libs failed'));
+        ['https://cdn.jsdelivr.net/npm/marked/marked.min.js',
+         'https://cdn.jsdelivr.net/npm/dompurify@3.0.11/dist/purify.min.js'].forEach(src => {
+          const s = document.createElement('script');
+          s.src = src;
+          s.onload = done;
+          s.onerror = fail;
+          document.head.appendChild(s);
+        });
+      });
+    }
+    const mdReady = _mdLibsPromise.catch(() => {});
+
+    if (!needsMath) return mdReady;
+
+    if (!_mathLibsPromise) {
+      _mathLibsPromise = new Promise((resolve, reject) => {
+        // katex CSS first (non-blocking)
+        const css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = 'https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css';
+        document.head.appendChild(css);
+        // katex.min.js, then auto-render (must be sequential)
+        const katexJs = document.createElement('script');
+        katexJs.src = 'https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js';
+        katexJs.onload = () => {
+          const ar = document.createElement('script');
+          ar.src = 'https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/contrib/auto-render.min.js';
+          ar.onload = resolve;
+          ar.onerror = reject;
+          document.head.appendChild(ar);
+        };
+        katexJs.onerror = reject;
+        document.head.appendChild(katexJs);
+      });
+    }
+    return Promise.all([mdReady, _mathLibsPromise.catch(() => {})]);
+  }
+
   async function renderMarkdown(md) {
+    // H46.2: load libs on demand; KaTeX only when math delimiters detected
+    await loadMarkdownLibs(/\$|\\[\[(]|\\begin\{/.test(md));
+
     // ── Extract and parse ## References / ## Riferimenti section ─────────
     const refs = {};
     let refsHtml = '';
@@ -572,10 +658,10 @@
           svgText = svgText.replace(/(<svg[^>]*>)/, '$1<rect width="100%" height="100%" class="post-html-figure__bg"/>');
           media = svgText;
         } catch {
-          media = `<img src="${src}" alt="${safeTitle}" class="post-html-figure__img">`;
+          media = `<img src="${src}" alt="${safeTitle}" class="post-html-figure__img" loading="lazy" decoding="async">`;
         }
       } else if (isImg) {
-        media = `<img src="${src}" alt="${safeTitle}" class="post-html-figure__img">`;
+        media = `<img src="${src}" alt="${safeTitle}" class="post-html-figure__img" loading="lazy" decoding="async">`;
       } else {
         media = `<iframe src="${src}" class="post-html-figure__frame" title="${safeTitle}" loading="lazy" scrolling="no"></iframe>`;
       }
@@ -730,8 +816,7 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
         tocClickLock = true;
         setActive(id);
 
-        const prefersReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        target.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
+        target.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
 
         setTimeout(() => { tocClickLock = false; }, 450);
       });
@@ -826,7 +911,7 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
         href="${item.href}"
         ${item.newTab ? 'target="_blank" rel="noopener"' : ''}
         aria-label="${item.label}">
-        <img src="assets/svg/${item.icon}" alt="${item.label}">
+        <img src="assets/svg/${item.icon}" alt="${item.label}" width="20" height="20" decoding="async">
       </a>
     `;
   }
@@ -1405,7 +1490,7 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
           <div class="rs-head">
             <img class="rs-head-photo" src="assets/img/avatar.webp"
                  alt="Angelo Nardone"
-                 width="88" height="88">
+                 width="320" height="320" decoding="async">
             <div class="rs-head-text">
               <h1>${esc(profile?.name || 'Angelo Nardone')}
                 <small>${esc(isIt
@@ -2023,7 +2108,7 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
       ${pageHeaderHTML(pageTitle, state.i18n?.aboutPage?.intro || '')}
       <div class="about-layout">
         <aside class="about-card">
-          <img src="assets/img/personal.webp" alt="${escAttr(profile.name || 'Angelo Nardone')}" class="about-card-photo">
+          <img src="assets/img/personal.webp" alt="${escAttr(profile.name || 'Angelo Nardone')}" class="about-card-photo" width="460" height="688" decoding="async">
           <div class="about-card-name">
             <div class="about-card-fullname">${esc(profile.name || '')}</div>
             <div class="about-card-role">${esc(lblRole)}<br>${esc(profile.university || '')}</div>
@@ -2389,7 +2474,7 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
 
         ${(!isMarkdown && p.image) ? `
           <figure class="post-page-figure">
-            <img class="post-page-img" src="${p.image}" alt="${p.title || ''}">
+            <img class="post-page-img" src="${p.image}" alt="${p.title || ''}"${(p.imageWidth && p.imageHeight) ? ` width="${p.imageWidth}" height="${p.imageHeight}"` : ''} decoding="async">
           </figure>
         ` : ''}
 
@@ -3286,7 +3371,9 @@ li { margin-bottom: .15em; }
       if (globalNoRes) globalNoRes.hidden = (visP + visEv + visSoft) > 0;
 
       // update sub-nav counts; dim 0-count links
-      const counts = { 'res-pubs': visP, 'res-events': visEv, 'res-software': visSoft };
+      // H40.1: use matchSoft (total matching items) not visSoft (visible items) so the
+      // counter stays at 5 when the list is collapsed to 3 and no filter is active
+      const counts = { 'res-pubs': visP, 'res-events': visEv, 'res-software': matchSoft };
       $$('.res-subnav-link', app).forEach(l => {
         const sc = l.querySelector('.res-subnav-count');
         if (sc) sc.textContent = ` (${counts[l.dataset.section] ?? ''})`;
@@ -3420,7 +3507,7 @@ li { margin-bottom: .15em; }
 
     // C21: redirect legacy anchors #res-talks / #res-schools → #res-events
     if (window.location.hash === '#res-talks' || window.location.hash === '#res-schools') {
-      requestAnimationFrame(() => document.getElementById('res-events')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      requestAnimationFrame(() => document.getElementById('res-events')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }));
     }
 
     // sub-nav links (C1: fix <base href="/">; C17: update spy after scroll)
@@ -3430,7 +3517,7 @@ li { margin-bottom: .15em; }
       e.preventDefault();
       const target = document.getElementById(link.dataset.section);
       if (!target) return;
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      target.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
       setTimeout(updateSpyActive, 500);
     }, { signal });
 
@@ -3575,6 +3662,35 @@ li { margin-bottom: .15em; }
   /* =========================================================
      Academic Map
   ========================================================== */
+  // H45.2: load Leaflet + topojson on demand (memoized — safe to call multiple times)
+  let _mapLibsPromise = null;
+  function loadMapLibs() {
+    if (_mapLibsPromise) return _mapLibsPromise;
+    _mapLibsPromise = new Promise((resolve, reject) => {
+      let loaded = 0;
+      const done = () => { if (++loaded === 3) resolve(); };
+      const fail = () => reject(new Error('Map libraries failed to load'));
+
+      // CSS — added after styles.css so site rules keep winning
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = 'assets/leaflet/leaflet.css';
+      css.onload = done;
+      css.onerror = fail;
+      document.head.appendChild(css);
+
+      // leaflet.js and topojson in parallel (independent)
+      ['assets/leaflet/leaflet.js', 'assets/js/topojson-client.min.js'].forEach(src => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = done;
+        s.onerror = fail;
+        document.head.appendChild(s);
+      });
+    });
+    return _mapLibsPromise;
+  }
+
   let _mapRenderGen = 0; // incremented on each renderMap call to cancel stale rAF callbacks
 
   function renderMap() {
@@ -3698,6 +3814,12 @@ li { margin-bottom: .15em; }
 
       const container = document.getElementById('academic-map');
       if (!container) return;
+
+      // H45.2: load Leaflet + topojson on demand; ignore error (fallback below)
+      try { await loadMapLibs(); } catch (_) {}
+
+      // User may have navigated away while libraries were loading
+      if (_mapRenderGen !== myGen) return;
 
       if (typeof L === 'undefined' || typeof topojson === 'undefined') {
         container.innerHTML = '<p class="map-fallback">' +
@@ -3850,10 +3972,27 @@ li { margin-bottom: .15em; }
           sec.hidden = !(filter === 'all' || sec.dataset.type === filter);
         });
 
+        const reduced = prefersReducedMotion();
         if (visible.length === 1) {
-          map.setView(visible[0], 6, { animate: true });
+          map.setView(visible[0], 6, { animate: !reduced });
         } else if (visible.length > 1) {
-          map.fitBounds(L.latLngBounds(visible), { padding: [60, 60], animate: true, duration: 0.4 });
+          map.fitBounds(L.latLngBounds(visible), { padding: [60, 60], animate: !reduced, duration: reduced ? 0 : 0.4 });
+        }
+      };
+
+      // H42.6: shared handler for activating a map row (click + keyboard)
+      const activateMapRow = (row) => {
+        const pi    = Number(row.dataset.place);
+        const place = places[pi];
+        if (!place) return;
+        const md = markerObjects[pi];
+        if (md) {
+          if (!map.hasLayer(md.marker)) md.marker.addTo(map);
+          map.setView([place.lat, place.lng], 6, { animate: !prefersReducedMotion() });
+          md.marker.openPopup();
+        }
+        if (window.innerWidth <= 900) {
+          document.getElementById('academic-map')?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
         }
       };
 
@@ -3863,19 +4002,16 @@ li { margin-bottom: .15em; }
         if (chip) { applyFilter(chip.dataset.filter); return; }
 
         const row = e.target.closest('.map-event-row');
+        if (row) activateMapRow(row);
+      });
+
+      // H42.6: keyboard activation for map rows (Enter / Space)
+      app.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const row = e.target.closest('.map-event-row');
         if (!row) return;
-        const pi    = Number(row.dataset.place);
-        const place = places[pi];
-        if (!place) return;
-        const md = markerObjects[pi];
-        if (md) {
-          if (!map.hasLayer(md.marker)) md.marker.addTo(map);
-          map.setView([place.lat, place.lng], 6, { animate: true });
-          md.marker.openPopup();
-        }
-        if (window.innerWidth <= 900) {
-          document.getElementById('academic-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
+        e.preventDefault();
+        activateMapRow(row);
       });
 
       // Initial fit
@@ -4201,24 +4337,30 @@ li { margin-bottom: .15em; }
 
   async function renderPrivacy() {
     const app = $('#app');
-    setPageMeta('Privacy Policy', '');
+    const isIt = state.lang === 'it';
+    const pageTitle = isIt ? 'Privacy' : 'Privacy Policy';
+    setPageMeta(pageTitle, '');
 
-    // Load markdown (language-specific)
     const mdPath = `data/privacy.${state.lang}.md`;
 
     let bodyHtml = '';
+    let lede = '';
     try {
       const md = await fetch(mdPath).then(r => r.text());
-      bodyHtml = (await renderMarkdown(md)).bodyHtml;
-
+      // H40.3: extract "Last updated" / "Ultimo aggiornamento" from the first paragraph
+      const ledeMatch = md.match(/\*\*(?:Last updated|Ultimo aggiornamento)[^*]*\*\*[^\n]*/);
+      if (ledeMatch) lede = ledeMatch[0].replace(/\*\*/g, '').trim();
+      // Strip the leading h1 (first "# …" line) so pageHeaderHTML provides it
+      const mdBody = md.replace(/^#[^\n]*\n+/, '').replace(/^\*\*(?:Last updated|Ultimo aggiornamento)[^\n]*\n+/, '');
+      bodyHtml = (await renderMarkdown(mdBody)).bodyHtml;
     } catch (e) {
-      bodyHtml = `<p class="pub-meta">${state.lang === 'it'
+      bodyHtml = `<p class="pub-meta">${isIt
         ? 'Impossibile caricare la pagina privacy.'
         : 'Unable to load the privacy page.'}</p>`;
     }
 
-    // IMPORTANT: no extra title/intro here — markdown only
     app.innerHTML = `
+      ${pageHeaderHTML(pageTitle, lede)}
       <section class="section privacy-page markdown-body">
         ${bodyHtml}
       </section>
@@ -4252,7 +4394,7 @@ li { margin-bottom: .15em; }
     // Theme toggle button
     $('#themeToggle')?.addEventListener('click', async () => {
       setTheme(state.theme === 'dark' ? 'light' : 'dark');
-      onRouteChange();
+      onRouteChange(true); // H42.2: keep focus on the toggle button
     });
 
     // Load translations + data in parallel
@@ -4273,7 +4415,7 @@ li { margin-bottom: .15em; }
         await loadI18n();
         await loadData();
 
-        onRouteChange();
+        onRouteChange(true); // H42.2: keep focus on the lang button
         syncLangUI();
       });
     });
@@ -4339,24 +4481,40 @@ li { margin-bottom: .15em; }
     const navToggle = $('#navToggle');
     const mobileNav = $('#mobileNav');
 
-    navToggle?.addEventListener('click', () => {
-      const isOpen = mobileNav.classList.toggle('open');
-      navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-      mobileNav.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+    // H42.4: helper to open/close mobile nav with inert + focus management
+    const openMobileNav = () => {
+      mobileNav.classList.add('open');
+      mobileNav.inert = false;
+      navToggle.setAttribute('aria-expanded', 'true');
+      document.body.classList.add('nav-open');
+      // move focus to first link in the drawer
+      const firstLink = mobileNav.querySelector('.nav-item');
+      if (firstLink) firstLink.focus();
+    };
+    const closeMobileNav = (returnFocus = true) => {
+      mobileNav.classList.remove('open');
+      mobileNav.inert = true;
+      navToggle.setAttribute('aria-expanded', 'false');
+      document.body.classList.remove('nav-open');
+      if (returnFocus) navToggle.focus();
+    };
 
-      // NEW: overlay + body state
-      document.body.classList.toggle('nav-open', isOpen);
+    navToggle?.addEventListener('click', () => {
+      const isOpen = !mobileNav.classList.contains('open');
+      if (isOpen) openMobileNav(); else closeMobileNav();
     });
 
-    // Close mobile menu when a link is clicked
+    // Esc closes the menu and returns focus to the hamburger button
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && mobileNav.classList.contains('open')) {
+        closeMobileNav();
+      }
+    });
+
+    // Close mobile menu when a link is clicked (focus follows H42.2 route change)
     $$('#mobileNav .nav-item').forEach((link) => {
       link.addEventListener('click', () => {
-        mobileNav.classList.remove('open');
-        mobileNav.setAttribute('aria-hidden', 'true');
-        navToggle.setAttribute('aria-expanded', 'false');
-
-        // NEW
-        document.body.classList.remove('nav-open');
+        closeMobileNav(false); // focus will go to h1 via _manageFocus
       });
     });
 
@@ -4368,8 +4526,17 @@ li { margin-bottom: .15em; }
       if (href && href.startsWith('#')) {
         e.preventDefault();
         const target = document.getElementById(href.slice(1));
-        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (target) target.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
       }
+    });
+
+    // H42.1: skip link — focus #app without touching the URL or the router
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('.skip-link');
+      if (!a) return;
+      e.preventDefault();
+      const app = $('#app');
+      if (app) app.focus({ preventScroll: false });
     });
 
     // SPA click interceptor: intercept internal path links, use pushState
@@ -4385,23 +4552,13 @@ li { margin-bottom: .15em; }
     // Route changes via browser back/forward
     window.addEventListener('popstate', () => {
       onRouteChange();
-
-      mobileNav?.classList.remove('open');
-      mobileNav?.setAttribute('aria-hidden', 'true');
-      navToggle?.setAttribute('aria-expanded', 'false');
-
-      document.body.classList.remove('nav-open');
+      if (mobileNav?.classList.contains('open')) closeMobileNav(false);
     });
 
     // If resized to desktop, ensure the mobile menu is closed
     window.addEventListener('resize', () => {
-      if (window.innerWidth > 1040 && mobileNav && navToggle) {
-        mobileNav.classList.remove('open');
-        mobileNav.setAttribute('aria-hidden', 'true');
-        navToggle.setAttribute('aria-expanded', 'false');
-
-        // NEW
-        document.body.classList.remove('nav-open');
+      if (window.innerWidth > 1040 && mobileNav?.classList.contains('open')) {
+        closeMobileNav(false);
       }
     });
 

@@ -23,7 +23,9 @@
       "algorithms",
       "talk"
     ],
-    "image": "assets/img/[2026]_London.jpg",
+    "image": "assets/img/[2026]_London.webp",
+    "imageWidth": 1400,
+    "imageHeight": 1050,
     "content": "posts/Sequences2026.en.md",
     "showToc": false,
     "related": [
@@ -62,6 +64,8 @@
       "talk"
     ],
     "image": "assets/img/[2026]_LipariGroup.webp",
+    "imageWidth": 1600,
+    "imageHeight": 1067,
     "content": "posts/Lipari2026.en.md",
     "showToc": true,
     "related": [

@@ -598,6 +598,7 @@ html[data-theme="dark"] .site-header{
 
 #year{
   margin-right: .45rem;
+  margin-left: .45rem;  /* H41.1: symmetric space around year (© 2026 Angelo…) */
 }
 
 .footer-content{
@@ -691,18 +692,27 @@ html[data-theme="dark"] .footer-icon--mono{
     justify-content: center;
   }
 
+  /* H40.2: two deliberate rows — icons alone on row 1, copyright·Privacy on row 2 */
   .footer-inline{
     width: auto;
     max-width: 100%;
-    gap: .45rem;
+    gap: .4rem;
+    row-gap: .4rem;
     justify-content: center;
     flex-wrap: wrap;
-    white-space: normal;
     text-align: center;
   }
 
+  /* Row 1: icons fill the full width so they sit alone */
   .footer-icons{
+    flex-basis: 100%;
+    justify-content: center;
     gap: .4rem;
+  }
+
+  /* Hide the separator between icons and copyright (now on different rows) */
+  .footer-icons + .footer-sep{
+    display: none;
   }
 
   .footer-icon--mono{
@@ -716,13 +726,25 @@ html[data-theme="dark"] .footer-icon--mono{
     opacity: .28;
   }
 
+  /* Row 2: copyright and Privacy stay on ONE line, never wrap internally */
   .footer-text,
   .footer-link{
     font-size: .76rem;
+    white-space: nowrap;
+  }
+
+  /* H40.2: Privacy same weight/size as copyright, only hover differs */
+  .footer-link{
+    font-weight: 400;
+  }
+  .footer-link:focus-visible{
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
   }
 
   #year{
     margin-right: .25rem;
+    margin-left: .25rem;  /* H41.1 */
   }
 
   main{
@@ -1888,16 +1910,70 @@ html[data-theme="dark"] .post-related-sep{
    21) PAGE: PRIVACY
 ========================================================= */
 
-/* Privacy page: same feel as an opened post, no panel */
+/* Privacy page — H40.3: match site style (About, CV, etc.) */
 .privacy-page{
-  max-width: 85ch;
-  margin-inline: auto;
-  font-size: 1.02rem;
-  line-height: 1.85;
+  font-size: .97rem;
+  line-height: 1.75;
+  color: var(--text);
+  /* H41.2: no max-width — text fills the full column like other pages */
 }
 
+/* h1 is rendered via pageHeaderHTML — this targets any h1 inside the markdown body */
 .privacy-page h1{
+  font-size: 2rem;
+  font-weight: 700;
   margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* h2: same look as rs-sec-header */
+.privacy-page h2{
+  font-size: 1.0625rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--divider);
+  margin: 2rem 0 .75rem;
+  padding-bottom: .45rem;
+  color: var(--text);
+}
+
+/* h3: slightly heavier than body, not bigger */
+.privacy-page h3{
+  font-size: .97rem;
+  font-weight: 600;
+  color: var(--text);
+  margin: 1.25rem 0 .4rem;
+}
+
+.privacy-page p{
+  margin: 0 0 .9rem;
+  color: var(--text);
+}
+
+.privacy-page p:last-child{
+  margin-bottom: 0;
+}
+
+.privacy-page strong{
+  font-weight: 600;
+}
+
+.privacy-page li{
+  font-size: .97rem;
+  margin-bottom: .3rem;
+  color: var(--text);
+}
+
+/* Links in prose — same terracotta style as About */
+.privacy-page a.inline-link,
+.privacy-page a{
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Long URLs / addresses never overflow */
+.privacy-page{
+  overflow-wrap: anywhere;
 }
 
 /* =========================================================
@@ -3066,6 +3142,10 @@ html[data-theme="dark"] .res-tag:hover{
 }
 .res-search-input:focus{
   border-color: var(--brand);
+}
+.res-search-input:focus-visible{  /* H42.5 */
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 .res-search-clear{
   position: absolute;
@@ -4262,6 +4342,7 @@ html[data-theme="dark"] mark{
 
 .about-card-photo {
   width: 100%;
+  height: auto;  /* H45.1: override HTML height attr; aspect-ratio controls proportions */
   aspect-ratio: 4 / 5;
   object-fit: cover;
   object-position: center 20%;
@@ -4430,6 +4511,7 @@ html[data-theme="dark"] mark{
   .about-card-photo {
     grid-area: photo;
     width: 120px;
+    height: auto;  /* H45.1 */
     aspect-ratio: 4 / 5;
     border-bottom: none;
     border-right: 1px solid var(--divider);
@@ -4459,4 +4541,41 @@ html[data-theme="dark"] mark{
 /* Home "Questa settimana": cover starts below the Album/Libro label, level with the title */
 .rs-pick-tile > .rs-pick-cover{
   margin-top: 1.2rem;
+}
+
+/* =========================================================
+   H42 — Accessibility
+========================================================= */
+
+/* H42.1: skip link — off-screen by default, visible on :focus */
+.skip-link{
+  position: absolute;
+  left: .75rem;
+  top: -4rem;
+  z-index: 9999;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--brand);
+  border-radius: 6px;
+  padding: .5rem .9rem;
+  font-size: .875rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: none;
+}
+.skip-link:focus{
+  top: .75rem;
+}
+
+/* H42.2: programmatic focus must not show an outline ring */
+#app:focus,
+#app h1:focus{
+  outline: none;
+}
+
+/* H42.5: global coherent focus ring — low specificity, overridden by per-component rules */
+:where(a, button, input, select, textarea, summary,
+       [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible{
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }

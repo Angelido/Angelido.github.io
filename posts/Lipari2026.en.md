@@ -19,7 +19,7 @@ The lectures were extremely valuable. I found Esposito's course on vector DBs pa
 Finally, it was an important experience to present my own work, *"Lossless text compression using LLMs,"* in front of all the participants, speakers included, during the afternoon dedicated to PhD students. In that session, opened by Cotè and Pybus, each PhD student had the chance to briefly present their work, encouraging an exchange of ideas, questions, and advice among participants. A valuable opportunity to get some practice speaking in front of such a qualified audience.
 
 <figure style="text-align: center;">
-  <img src="/assets/img/[2026]_LipariPresentation.jpg" alt="Photo of me presenting my work." />
+  <img src="/assets/img/[2026]_LipariPresentation.webp" width="1616" height="1080" loading="lazy" decoding="async" alt="Photo of me presenting my work." />
   <figcaption><em>Presenting my work "Lossless text compression using LLMs" to the school's participants, during the afternoon dedicated to PhD students.</em></figcaption>
 </figure>
 
@@ -28,7 +28,7 @@ Finally, it was an important experience to present my own work, *"Lossless text 
 This experience was about much more than the lectures and topics covered: in many ways, it was as much a personal experience as a professional one. It was the first trip I'd taken with colleagues — six of us traveled from Pisa — and it was genuinely fun (and at times tragicomic, keep reading to see why) sharing the trip with Matteo, Saul (*Raul*), Andrea, Antonino (*Giovannino*), and Cristiano (*Tiziano*). Not only did I get to spend time with and get to know my department colleagues better, but I also made friends and built connections with many people from other backgrounds, academic and otherwise: a corporate delegation was also present at the school, and this dual dimension — academic and industrial — helped enrich the experience even further. I can say with certainty that, in the end, I'm taking home the people I met more than the specific notions I learned — and maybe next year our colleagues from Salerno will organize a nice conference on the Amalfi Coast...
 
 <figure style="text-align: center;">
-  <img src="/assets/img/[2026]_LipariGroup.webp" alt="Group photo of the summer school participants." />
+  <img src="/assets/img/[2026]_LipariGroup.webp" width="1600" height="1067" loading="lazy" decoding="async" alt="Group photo of the summer school participants." />
   <figcaption><em>Group photo of the participants, with the sea and the center of Lipari in the background.</em></figcaption>
 </figure>
 
@@ -39,7 +39,7 @@ Rounding out the highlights of these days is, of course, the location. Lipari, a
 Lastly, the excursions were the best part of all. Besides staying in Lipari — a stunning island in a wonderful archipelago like the Aeolian Islands — we also got to visit the island of Salina during the group tour and the island of Vulcano during the social dinner, where we climbed the crater: a unique experience, being able to see its mouth up close along with the gases escaping from it — an island that, interestingly, gives its name to every volcano in the world, since legend has it that the Roman god of fire lived there. Before heading back, we also spent a few days in Catania: a fantastic city, made magical by the watchful presence of Mount Etna and full of extraordinarily generous people. An experience that, for all these reasons, will be hard to forget.
 
 <figure style="text-align: center;">
-  <img src="/assets/img/[2026]_LipariFaraglioni.JPG" alt="The Faraglioni rock formations of Lipari." />
+  <img src="/assets/img/[2026]_LipariFaraglioni.webp" width="1600" height="1205" loading="lazy" decoding="async" alt="The Faraglioni rock formations of Lipari." />
   <figcaption><em>The Faraglioni of Lipari at sunset: here, a few months earlier, Christopher Nolan filmed some scenes of his Odyssey, including those of Scylla and Charybdis.</em></figcaption>
 </figure>
 
