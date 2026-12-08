@@ -23,6 +23,18 @@
       },
       "cover": "assets/picks/albums/2026-11-30.webp",
       "rating": 8
+    },
+    {
+      "week": "2026-12-07",
+      "title": "Turn On the Bright Lights",
+      "artist": "Interpol",
+      "year": 2002,
+      "note": {
+        "en": "Interpol's debut: nocturnal atmospheres, guitars that interlock with precision, and an opener, \"Untitled\", that I find simply incredible.",
+        "it": "L'esordio degli Interpol: atmosfere notturne, chitarre che si intrecciano con precisione e un'apertura, «Untitled», che per me è incredibile."
+      },
+      "cover": "assets/picks/albums/2026-12-07.webp",
+      "rating": 9
     }
   ],
   "books": [
@@ -56,6 +68,21 @@
       },
       "cover": "assets/picks/books/2026-11-30.webp",
       "rating": 7.5
+    },
+    {
+      "week": "2026-12-07",
+      "title": {
+        "en": "The Moon and the Bonfires",
+        "it": "La luna e i falò"
+      },
+      "author": "Cesare Pavese",
+      "year": 1950,
+      "note": {
+        "en": "Memory, belonging, the passing of time and the wound of the war: huge themes in spare, perfect prose.",
+        "it": "Memoria, appartenenza, il tempo che passa e la ferita della guerra: temi enormi in una scrittura asciutta e perfetta."
+      },
+      "cover": "assets/picks/books/2026-12-07.webp",
+      "rating": 10
     }
   ]
 }
