@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated:** February 2026
+**Last updated:** December 2026
 
 This website is a personal academic page maintained by Angelo Nardone. Your privacy is important to me, and I am committed to maintaining transparency about data practices on this site.
 
@@ -27,6 +27,16 @@ Like most websites, this site is hosted on a server that may automatically gener
 - Pages visited
 
 This information is not used for tracking or profiling purposes. Server logs are automatically deleted after a short retention period and are accessible only to the hosting provider for technical maintenance. I do not have direct access to these logs, nor do I use them for any purpose beyond ensuring the site functions correctly.
+
+## Libraries Loaded from External Services
+
+To work properly, some pages load open-source libraries from external services (CDNs). When this happens, your browser contacts those services directly, and they can see your IP address and browser type, as with any other web request. I do not receive any of this information.
+
+- **jsDelivr** (`cdn.jsdelivr.net`): provides the libraries used to display formatted text and mathematical formulas. It is contacted when you open a post or a text page such as About or this Privacy page.
+- **esm.sh** (`esm.sh`): provides code syntax highlighting. It is contacted only when you open posts that contain code.
+- **Map tiles** (CARTO, with OpenStreetMap data): the Map page downloads the map images from there.
+
+The Home, Research, CV and the other pages do not contact any external service. No fonts are loaded from third-party services. These services are not used to track you, and each has its own privacy policy.
 
 ## External Links
 

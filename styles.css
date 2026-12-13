@@ -4579,3 +4579,23 @@ html[data-theme="dark"] mark{
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
+
+/* H47: author/artist link in picks — neutral at rest, brand on hover/focus only */
+.rs-pick-meta .inline-link,
+.rs-pick-row-text .pub-meta .inline-link {
+  color: inherit;
+  text-decoration: none;
+  transition: color .15s;
+}
+.rs-pick-meta .inline-link:hover,
+.rs-pick-meta .inline-link:focus-visible,
+.rs-pick-row-text .pub-meta .inline-link:hover,
+.rs-pick-row-text .pub-meta .inline-link:focus-visible {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs-pick-meta .inline-link,
+  .rs-pick-row-text .pub-meta .inline-link { transition: none; }
+}

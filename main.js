@@ -1459,7 +1459,14 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
       const [cW, cH]  = isAlbum ? [96, 96] : [64, 96];
       const titleText = pickText(item.title);
       const noteText  = pickText(item.note);
-      const metaLine  = [pickText(item.artist) || pickText(item.author), item.year].filter(Boolean).join(' · ');
+      const personName = pickText(item.artist) || pickText(item.author);
+      const personUrl  = item.artistUrl || item.authorUrl;
+      const personHtml = personName
+        ? (personUrl
+            ? `<a class="inline-link" href="${escAttr(personUrl)}" target="_blank" rel="noopener">${esc(personName)}</a>`
+            : esc(personName))
+        : '';
+      const metaLine = [personHtml, item.year ? esc(String(item.year)) : ''].filter(Boolean).join(' · ');
       const coverHtml = item.cover
         ? `<img class="rs-pick-cover" src="${escAttr(item.cover)}" alt="${escAttr('Cover of ' + titleText)}" width="${cW}" height="${cH}" loading="lazy" decoding="async">`
         : `<div class="rs-pick-cover rs-pick-cover--placeholder" style="width:${cW}px;height:${cH}px">${esc((titleText || '?')[0])}</div>`;
@@ -1472,7 +1479,7 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
         <div class="rs-pick-info">
           <span class="rs-pick-label">${esc(kindLbl)}</span>
           ${titleHtml}
-          ${metaLine ? `<div class="rs-pick-meta pub-meta">${esc(metaLine)}</div>` : ''}
+          ${metaLine ? `<div class="rs-pick-meta pub-meta">${metaLine}</div>` : ''}
           ${starsHtml(item.rating, isIt)}
           ${noteText ? `<div class="rs-pick-note pub-meta">${esc(noteText)}</div>` : ''}
         </div>
@@ -1811,7 +1818,14 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
       const [cW, cH]  = isAlbum ? [56, 56] : [56, 84];
       const titleText = pickText(item.title);
       const noteText  = pickText(item.note);
-      const metaLine  = [pickText(item.artist) || pickText(item.author), item.year].filter(Boolean).join(' · ');
+      const personName = pickText(item.artist) || pickText(item.author);
+      const personUrl  = item.artistUrl || item.authorUrl;
+      const personHtml = personName
+        ? (personUrl
+            ? `<a class="inline-link" href="${escAttr(personUrl)}" target="_blank" rel="noopener">${esc(personName)}</a>`
+            : esc(personName))
+        : '';
+      const metaLine = [personHtml, item.year ? esc(String(item.year)) : ''].filter(Boolean).join(' · ');
       const coverHtml = item.cover
         ? `<img class="rs-pick-cover--sm" src="${escAttr(item.cover)}" alt="${escAttr('Cover of ' + titleText)}" width="${cW}" height="${cH}" loading="lazy" decoding="async">`
         : `<div class="rs-pick-cover--sm rs-pick-cover--placeholder" style="height:${cH}px">${esc((titleText || '?')[0])}</div>`;
@@ -1824,7 +1838,7 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
           ${coverHtml}
           <div class="rs-pick-row-text">
             ${titleHtml}
-            ${metaLine ? `<div class="pub-meta">${esc(metaLine)}</div>` : ''}
+            ${metaLine ? `<div class="pub-meta">${metaLine}</div>` : ''}
             ${starsHtml(item.rating, isIt)}
             ${noteText ? `<div class="pub-meta rs-row-abstract">${esc(noteText)}</div>` : ''}
           </div>

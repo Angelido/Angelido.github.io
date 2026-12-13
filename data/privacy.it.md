@@ -1,6 +1,6 @@
 # Informativa sulla Privacy
 
-**Ultimo aggiornamento:** Febbraio 2026
+**Ultimo aggiornamento:** Dicembre 2026
 
 Questo sito web è una pagina accademica personale gestita da Angelo Nardone. La tua privacy è importante per me, e mi impegno a mantenere la massima trasparenza riguardo al trattamento dei dati su questo sito.
 
@@ -27,6 +27,16 @@ Come la maggior parte dei siti web, questo sito è ospitato su un server che pu�
 - Pagine visitate
 
 Queste informazioni non vengono utilizzate per scopi di tracciamento o profilazione. I log del server vengono automaticamente eliminati dopo un breve periodo di conservazione e sono accessibili solo al provider di hosting per la manutenzione tecnica. Non ho accesso diretto a questi log, né li utilizzo per scopi diversi dal garantire il corretto funzionamento del sito.
+
+## Librerie Caricate da Servizi Esterni
+
+Per funzionare, alcune pagine caricano librerie open source da servizi esterni (CDN). Quando succede, il tuo browser contatta direttamente quei servizi, che possono vedere il tuo indirizzo IP e il tipo di browser, come per qualsiasi altra richiesta web. Io non ricevo nessuna di queste informazioni.
+
+- **jsDelivr** (`cdn.jsdelivr.net`): fornisce le librerie per mostrare i testi formattati e le formule matematiche. Viene contattato quando apri un post o una pagina di testo come About o questa Privacy.
+- **esm.sh** (`esm.sh`): fornisce l'evidenziazione del codice. Viene contattato solo aprendo i post che contengono codice.
+- **Tessere della mappa** (CARTO, con dati OpenStreetMap): la pagina Mappa scarica da qui le immagini della cartina.
+
+La Home, la Ricerca, il CV e le altre pagine non contattano nessun servizio esterno. Non vengono caricati font da servizi di terze parti. Questi servizi non sono usati per tracciarti, e ciascuno ha una propria informativa sulla privacy.
 
 ## Link Esterni
 
