@@ -1,5 +1,18 @@
 [
   {
+    "date": "2026-12-18",
+    "kind": "code",
+    "title": "Code release 🎉",
+    "description": "The repository \"llm-text-compression\" is now open source on GitHub.",
+    "link": "https://github.com/Angelido/llm-text-compression"
+  },
+  {
+    "date": "2026-12-17",
+    "kind": "update",
+    "title": "Department Christmas dinner 🎄",
+    "description": "Christmas dinner with colleagues from the Department of Computer Science. Happy holidays! 🎅✨"
+  },
+  {
     "date": "2026-11-23",
     "kind": "update",
     "title": "New: Weekly picks",

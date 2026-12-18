@@ -1,5 +1,37 @@
 [
   {
+    "title": "LLM Text Compression",
+    "description": "Compressore lossless di testo che trasforma qualsiasi LLM causale di Hugging Face in un compressore, con una pipeline basata sul rank coding e una sull'arithmetic coding (rANS e range coder), inferenza con KV cache, accesso casuale e archivi multi-file.",
+    "repo": "https://github.com/Angelido/llm-text-compression",
+    "topics": [
+      "Algorithms",
+      "Lossless compression",
+      "Neural language models"
+    ],
+    "keywords": [
+      "Arithmetic coding",
+      "Large language models",
+      "Neural compression",
+      "Rank coding",
+      "Text compression"
+    ],
+    "languages": [
+      "Python",
+      "Shell"
+    ],
+    "tools": [
+      "Hugging Face",
+      "PyTorch"
+    ],
+    "links": [
+      {
+        "label": "DOI",
+        "url": "https://doi.org/10.5281/zenodo.25380429"
+      }
+    ],
+    "pinned": true
+  },
+  {
     "title": "Bentley–McIlroy Compression Algorithm",
     "description": "Un'implementazione in C++17 dell'algoritmo Bentley–McIlroy per la compressione lossless basata su sottostringhe ripetute lunghe.",
     "repo": "https://github.com/Angelido/bentley_mcilroy",
@@ -24,7 +56,6 @@
     "topics": [
       "Algorithms",
       "Data structures",
-      "Lossless compression",
       "High-performance computing"
     ],
     "keywords": [

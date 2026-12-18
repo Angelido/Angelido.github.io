@@ -2987,6 +2987,7 @@ html[data-theme="dark"] .map-filter-chip[aria-pressed="true"] {
   --lang-ocaml-text: #7a4f8a;       --lang-ocaml-bg: rgba(122,79,138,.08);      --lang-ocaml-border: rgba(122,79,138,.35);
   --lang-r-text: #3a6a8a;           --lang-r-bg: rgba(58,106,138,.08);          --lang-r-border: rgba(58,106,138,.35);
   --lang-html-text: #a13d3d;        --lang-html-bg: rgba(161,61,61,.08);        --lang-html-border: rgba(161,61,61,.35);
+  --lang-shell-text: #4a7a3a;       --lang-shell-bg: rgba(74,122,58,.08);       --lang-shell-border: rgba(74,122,58,.35);
   /* divider: separators inside .research-page (C25) */
   --divider: rgba(15,23,42,.16);
   /* event type/role tag colors (C26) */
@@ -3033,6 +3034,7 @@ html[data-theme="dark"]{
   --lang-ocaml-text: #c8a4dc;       --lang-ocaml-bg: rgba(200,164,220,.08);     --lang-ocaml-border: rgba(200,164,220,.30);
   --lang-r-text: #78aec8;           --lang-r-bg: rgba(120,174,200,.08);         --lang-r-border: rgba(120,174,200,.30);
   --lang-html-text: #d47a7a;        --lang-html-bg: rgba(212,122,122,.08);      --lang-html-border: rgba(212,122,122,.30);
+  --lang-shell-text: #8cc47a;       --lang-shell-bg: rgba(140,196,122,.08);     --lang-shell-border: rgba(140,196,122,.30);
   --divider: rgba(255,255,255,.14);
   --tag-workshop-bg:   #b5c06a; --tag-workshop-text: #1b1a18;
   --tag-school-bg:     #90b4d4; --tag-school-text:   #1b1a18;
@@ -3332,6 +3334,7 @@ html[data-theme="dark"] .rs-chip{
 .rs-chip--lang[data-lang="ocaml"]      { background: var(--lang-ocaml-bg);      border-color: var(--lang-ocaml-border);      color: var(--lang-ocaml-text); }
 .rs-chip--lang[data-lang="r"]          { background: var(--lang-r-bg);          border-color: var(--lang-r-border);          color: var(--lang-r-text); }
 .rs-chip--lang[data-lang="html"]       { background: var(--lang-html-bg);       border-color: var(--lang-html-border);       color: var(--lang-html-text); }
+.rs-chip--lang[data-lang="shell"]      { background: var(--lang-shell-bg);      border-color: var(--lang-shell-border);      color: var(--lang-shell-text); }
 
 /* pub buttons */
 .res-pub-buttons{

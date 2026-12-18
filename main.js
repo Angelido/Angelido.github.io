@@ -1153,7 +1153,8 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
         : d.toLocaleDateString(loc, { month: 'short', year: 'numeric' }));
     })();
     const isExternal = item.link && (item.link.startsWith('http') || item.link.startsWith('//'));
-    const extArrow = isExternal ? ' <span aria-hidden="true">↗</span>' : '';
+    // No ↗ arrow on news titles, even for external links
+    const extArrow = '';
     // H8.4: kind in col3 (right column); supports both item.kind (new) and item.tag (old)
     const kind = item.kind || item.tag || '';
     // H9.2: tag badge (border+color, no dot)
@@ -2825,7 +2826,8 @@ li { margin-bottom: .15em; }
     const pubs     = (state.data.publications || []).slice().sort((a, b) => (b.year || 0) - (a.year || 0));
     const talks    = state.data.talks    || [];
     const schools  = state.data.schools  || [];
-    const projects = state.data.projects || [];
+    // Pinned projects ("pinned": true) always come first, then file order
+    const projects = (state.data.projects || []).slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
     // taxonomy is now [{key, label, short}] objects
     const taxonomy = state.data.topics   || [];
 
@@ -3164,7 +3166,7 @@ li { margin-bottom: .15em; }
     };
 
     // software (C2/C15/C19: no date column; C27: tools separate from languages)
-    const langKeyMap = { 'c++':'cpp', 'c':'c', 'cmake':'cmake', 'python':'python', 'latex':'latex', 'rust':'rust', 'java':'java' };
+    const langKeyMap = { 'c++':'cpp', 'c':'c', 'cmake':'cmake', 'python':'python', 'latex':'latex', 'rust':'rust', 'java':'java', 'shell':'shell' };
     const projHtml = (p, idx) => {
       // C36: topics in file order; keywords/languages/tools alphabetical
       const kwTitle = isIt ? 'Parola chiave (usata dalla ricerca)' : 'Keyword (used by search)';
@@ -3189,7 +3191,7 @@ li { margin-bottom: .15em; }
       const expandedHtml = `
         ${p.description ? `<p class="pub-meta">${esc(p.description)}</p>` : ''}
         ${row1}
-        ${p.repo ? `<div class="rs-row-actions"><a class="rs-btn rs-btn--code" href="${escAttr(p.repo)}" target="_blank" rel="noopener">GitHub</a></div>` : ''}`;
+        ${(p.repo || (p.links||[]).length) ? `<div class="rs-row-actions">${p.repo ? `<a class="rs-btn rs-btn--code" href="${escAttr(p.repo)}" target="_blank" rel="noopener">GitHub</a>` : ''}${(p.links||[]).filter(l => l.url).map(l => `<a class="rs-btn${btnKind(l.label)}" href="${escAttr(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('')}</div>` : ''}`;
       // C39: languages+tools always visible in closed row (no hide on expand)
       const closedChips = (lChips || toolChips)
         ? `<div class="res-proj-langs">${lChips}${toolChips}</div>` : '';
