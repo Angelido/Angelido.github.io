@@ -1927,7 +1927,7 @@ html[data-theme="dark"] .theorem-block--principle{
 .post-html-figure__bg {
   fill: transparent;
 }
-html[data-theme="dark"] .post-html-figure__svg {
+html[data-theme="dark"] .post-html-figure__svg:not(.post-html-figure__svg--themed) {
   filter: invert(1) hue-rotate(180deg);
 }
 .post-html-figure__caption {
@@ -4031,3 +4031,19 @@ html[data-theme="dark"] mark{
   .rs-pick-meta .inline-link,
   .rs-pick-row-text .pub-meta .inline-link { transition: none; }
 }
+
+/* Logo next to the name in the topbar: light-theme and dark-theme versions */
+.brand-link{
+  display:inline-flex;
+  align-items:center;
+  gap:.5rem;
+}
+.brand-logo{
+  width:28px;
+  height:28px;
+  flex:none;
+  display:block;
+}
+.brand-logo--dark{ display:none; }
+html[data-theme="dark"] .brand-logo--light{ display:none; }
+html[data-theme="dark"] .brand-logo--dark{ display:block; }
