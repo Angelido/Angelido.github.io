@@ -1,92 +1,121 @@
-# Angelo Nardone — Personal Website
+<div align="center">
+
+# Personal Website
+
+**Angelo Nardone** · PhD student in Computer Science · University of Pisa<br/>
+Lossless compression of text and source code, with string algorithms and language models.
+
+[**angelido.github.io**](https://angelido.github.io/)
 
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fangelido.github.io&style=flat-square&label=website)](https://angelido.github.io/)
 [![Last commit](https://img.shields.io/github/last-commit/Angelido/Angelido.github.io?style=flat-square&label=last%20update)](https://github.com/Angelido/Angelido.github.io/commits/main)
-[![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
-[![Hosted on GitHub Pages](https://img.shields.io/badge/hosted%20on-GitHub%20Pages-222?style=flat-square&logo=github)](https://angelido.github.io/)
-[![Repo size](https://img.shields.io/github/repo-size/Angelido/Angelido.github.io?style=flat-square&label=repo%20size)](https://github.com/Angelido/Angelido.github.io)
-[![Map: Leaflet](https://img.shields.io/badge/map-Leaflet-199900?style=flat-square&logo=leaflet)](https://leafletjs.com/)
+[![GitHub Pages](https://img.shields.io/badge/hosted%20on-GitHub%20Pages-222?style=flat-square&logo=github)](https://pages.github.com/)
+[![No framework](https://img.shields.io/badge/framework-none-b85020?style=flat-square)](#built-with)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 
-> A lightweight, static personal website built with **HTML**, **CSS**, and **vanilla JavaScript** — designed to present my academic profile, research, and writing in one place.
+[![ORCID](https://img.shields.io/badge/ORCID-0009--0006--2068--5934-A6CE39?style=flat-square&logo=orcid&logoColor=white)](https://orcid.org/0009-0006-2068-5934)
+[![Google Scholar](https://img.shields.io/badge/Google%20Scholar-profile-4285F4?style=flat-square&logo=googlescholar&logoColor=white)](https://scholar.google.com/citations?user=C2QAXR4AAAAJ)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-nardone--angelo-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/nardone-angelo)
 
-### 🌐 Live Website
+</div>
 
-<a href="https://angelido.github.io/" target="_blank" rel="noopener">
-  🔗 angelido.github.io
-</a>
+---
 
-## 👤 About
+My academic home on the web: research, publications, talks, writing, and a few personal things. It is a small single-page application written in plain HTML, CSS and JavaScript, with no build framework and no tracking.
 
-This site serves as my digital home base: a single-page application that brings together my **academic profile**, **research interests**, **publications**, **posts**, an interactive **academic map**, and personal background.
+## What's inside
 
-The design philosophy is *minimalism with purpose* — fast to load, easy to navigate, and focused entirely on content.
+| Page | What you'll find |
+| --- | --- |
+| [**Home**](https://angelido.github.io/) | Research statement, latest news, recent publications and posts, this week's album and book |
+| [**Research**](https://angelido.github.io/research/) | Publications by year, talks and events, software, topic filters and full-text search, one-click citations (BibTeX, APA, plain text) |
+| [**Posts**](https://angelido.github.io/posts/) | Technical notes on compression (entropy, Bentley–McIlroy, …) and travel diaries from schools and workshops |
+| [**About me**](https://angelido.github.io/about/) | Background, research interests, contact |
+| [**CV**](https://angelido.github.io/cv/) | Curriculum vitae in English and Italian, with education, experience and skills at a glance |
+| [**Map**](https://angelido.github.io/map/) | Interactive map of the places of my academic path |
+| [**News**](https://angelido.github.io/news/) · [**Weekly picks**](https://angelido.github.io/picks/) | All updates, and the archive of albums and books I recommend |
 
-## 🛠️ Built With
+## Highlights
 
-- **HTML5** — semantic, accessible markup  
-- **CSS3** — custom styling, no frameworks  
-- **Vanilla JavaScript** — lightweight interactivity, minimal dependencies  
-- **Leaflet.js** — interactive academic map (via CDN)  
-- **marked.js** — Markdown rendering  
-- **KaTeX** — math typesetting  
-- **Shiki** — syntax highlighting  
+- **Bilingual.** Every page is available in English and Italian; the choice is remembered.
+- **Light and dark theme.** Follows the system preference on the first visit.
+- **Accessible.** Skip link, visible focus, keyboard-navigable map, `prefers-reduced-motion` respected, WCAG AA contrast as a target.
+- **Fast.** Images in WebP with explicit sizes; Markdown, math, syntax highlighting and the map libraries load only on the pages that need them. The home page contacts no third-party server.
+- **Indexable.** Every route has a real HTML file with its own title, description, canonical URL, social preview and structured data (`Person`, `Article`, `ScholarlyArticle`), plus a complete sitemap.
+- **Private.** No analytics, no cookies, no trackers. See the [privacy page](https://angelido.github.io/privacy/).
 
-## 📁 Project Structure
+## Built with
 
+| | |
+| --- | --- |
+| Core | HTML5, CSS3 (custom design, no CSS framework), vanilla JavaScript |
+| Routing | History API router (`/posts/<id>`, `/research/<id>`) |
+| Content | JSON and Markdown files in `data/` and `posts/` |
+| Markdown | [marked](https://marked.js.org/) + [DOMPurify](https://github.com/cure53/DOMPurify), loaded on demand |
+| Math | [KaTeX](https://katex.org/), only on posts with formulas |
+| Code | [Shiki](https://shiki.style/), only on posts with code blocks |
+| Map | [Leaflet](https://leafletjs.com/) and [topojson-client](https://github.com/topojson/topojson-client) (self-hosted), tiles by [CARTO](https://carto.com/) and © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors |
+| Hosting | GitHub Pages |
+
+## Project structure
+
+```text
+.
+├── index.html            # App shell (also the template for generated pages)
+├── main.js               # Router, rendering, i18n, theme
+├── styles.css            # Design system and page styles
+├── 404.html              # Fallback for unknown URLs
+├── data/                 # Site content: one JSON file per section and language
+│   ├── profile.{en,it}.json
+│   ├── publications.{en,it}.json
+│   ├── talks.{en,it}.json · projects.{en,it}.json · news.{en,it}.json
+│   ├── posts.{en,it}.json      # Post metadata
+│   ├── picks.json              # Weekly album and book
+│   └── places.json             # Map locations
+├── posts/                # Post bodies in Markdown, one file per language
+├── i18n/                 # Interface strings (ui.en.json, ui.it.json)
+├── assets/               # Images, PDFs (CV, papers, posters), icons, map libraries
+├── tools/
+│   └── build-pages.mjs   # Generates one index.html per route + sitemap.xml
+├── about/ research/ posts/<id>/ …   # Generated pages (do not edit by hand)
+├── sitemap.xml · robots.txt
+└── LICENSE
 ```
-/
-├── index.html              # Main entry point
-├── 404.html                # GitHub Pages SPA redirect
-├── styles.css              # Stylesheet
-├── main.js                 # JavaScript logic (SPA router, rendering)
-│
-├── data/                   # 📊 JSON files with site content
-│   ├── posts.en.json       #    Post metadata (English)
-│   ├── posts.it.json       #    Post metadata (Italian)
-│   ├── publications.json   #    Research publications
-│   ├── places.json         #    Academic map locations
-│   ├── projects.json       #    Academic projects & interests
-│   └── ...
-│
-├── i18n/                   # 🌐 Internationalization & section labels
-│   ├── ui.en.json          #    English strings (titles, headings, UI)
-│   └── ui.it.json          #    Italian strings (titles, headings, UI)
-│
-├── posts/                  # ✍️ Blog & writing
-│   ├── post-title.en.md    #    Markdown files, one per post per language
-│   ├── post-title.it.md
-│   └── ...
-│
-├── robots.txt              # 🤖 Crawler directives
-├── sitemap.xml             # 🗺️ Sitemap for search engine indexing
-│
-└── assets/                 # 🖼️ Images, documents, CV, etc.
+
+## Updating the site
+
+Most changes only touch files in `data/` or `posts/`.
+
+| To add… | Edit |
+| --- | --- |
+| A post | `posts/<name>.en.md` and `posts/<name>.it.md`, then an entry in `data/posts.en.json` and `data/posts.it.json` |
+| A publication, talk or project | `data/publications.*.json`, `data/talks.*.json`, `data/projects.*.json` |
+| A news item | `data/news.en.json` and `data/news.it.json` |
+| A weekly pick | `data/picks.json` and a WebP cover in `assets/picks/albums/` or `assets/picks/books/` |
+| A place on the map | `data/places.json` |
+
+Then regenerate the static pages and the sitemap, and publish:
+
+```bash
+node tools/build-pages.mjs   # Node 18+, no dependencies
+git add -A && git commit -m "…" && git push
 ```
 
-## 🚀 Deployment
+GitHub Pages redeploys automatically within a couple of minutes.
 
-The site is hosted on **GitHub Pages** and automatically re-deployed on every push to `main`.
+The script only overwrites files it generated itself (they carry a `generated by tools/build-pages.mjs` comment) and running it twice gives the same result.
 
+## Running locally
+
+Any static server works, as long as it serves `index.html` for folders:
+
+```bash
+python3 -m http.server 8000
+# then open http://localhost:8000
 ```
-main branch → GitHub Pages → angelido.github.io
-```
-
-Routing uses the **History API** (`/posts/id` instead of `#/posts/id`). Direct URL access and page refreshes are handled via `404.html`, which saves the requested path to `sessionStorage` and redirects to `/`, where the SPA router restores the correct view.
 
 ## License
 
-The source code is licensed under the MIT License.
+The **source code** is released under the [MIT License](LICENSE).
 
-All personal content (including CV, texts, and publications) is © Angelo Nardone and may not be reused without permission.
-
-## Publishing a Change
-
-After adding or modifying a post or publication, regenerate the static pages so Google can index them:
-
-```bash
-node tools/build-pages.mjs
-```
-
-Then commit and push the result (the generated `*/index.html` files and the updated `sitemap.xml`).
-
-The script is **idempotent**: running it twice produces the same output. It only overwrites files it previously generated (marked with an HTML comment at the top). The `sitemap.xml` is always regenerated with today's date for static pages and the post's own date for posts.
+The **content** (texts, posts, CV, publications, photos) is © Angelo Nardone and may not be reused without permission.
