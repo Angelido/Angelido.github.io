@@ -94,5 +94,25 @@
       "bentley_mcilroy"
     ],
     "readMins": 42
+  },
+  {
+    "id": "llm-compression",
+    "title": "Compressione lossless con i Large Language Model",
+    "date": "2026-12-19",
+    "abstract": "Come gli LLM diventano compressori lossless: le pipeline e le scelte progettuali che ne determinano rapporto di compressione e velocità.",
+    "tags": [
+      "notes",
+      "lossless-compression",
+      "artificial-intelligence",
+      "algorithms"
+    ],
+    "image": "",
+    "content": "posts/llm_compression.it.md",
+    "showToc": true,
+    "printable": true,
+    "related": [
+      "entropy-and-compression"
+    ],
+    "readMins": 24
   }
 ]

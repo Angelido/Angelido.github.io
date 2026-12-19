@@ -654,7 +654,15 @@
           const svgResp = await fetch(src);
           let svgText = await svgResp.text();
           svgText = svgText.replace(/<script[\s\S]*?<\/script>/gi, '');
-          svgText = svgText.replace('<svg ', '<svg class="post-html-figure__svg" ');
+          // Merge into an existing class attribute: a duplicate class attr is dropped by the browser,
+          // which would lose the SVG's own class (and the CSS variables scoped to it).
+          svgText = svgText.replace(/<svg\b[^>]*>/, (tag) => /\sclass="/.test(tag)
+            ? tag.replace(/\sclass="/, ' class="post-html-figure__svg ')
+            : tag.replace('<svg', '<svg class="post-html-figure__svg"'));
+          // SVGs that ship their own light/dark palette (keyed on data-theme) must not be inverted in dark mode
+          if (/data-theme="dark"/.test(svgText)) {
+            svgText = svgText.replace('class="post-html-figure__svg', 'class="post-html-figure__svg post-html-figure__svg--themed');
+          }
           svgText = svgText.replace(/(<svg[^>]*>)/, '$1<rect width="100%" height="100%" class="post-html-figure__bg"/>');
           media = svgText;
         } catch {
