@@ -78,3 +78,15 @@ Routing uses the **History API** (`/posts/id` instead of `#/posts/id`). Direct U
 The source code is licensed under the MIT License.
 
 All personal content (including CV, texts, and publications) is © Angelo Nardone and may not be reused without permission.
+
+## Publishing a Change
+
+After adding or modifying a post or publication, regenerate the static pages so Google can index them:
+
+```bash
+node tools/build-pages.mjs
+```
+
+Then commit and push the result (the generated `*/index.html` files and the updated `sitemap.xml`).
+
+The script is **idempotent**: running it twice produces the same output. It only overwrites files it previously generated (marked with an HTML comment at the top). The `sitemap.xml` is always regenerated with today's date for static pages and the post's own date for posts.

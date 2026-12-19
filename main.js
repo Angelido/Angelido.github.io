@@ -937,7 +937,10 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
     set('meta[name="description"]',        description || '');
     set('meta[property="og:title"]',       fullTitle);
     set('meta[property="og:description"]', description || '');
-    set('meta[property="og:url"]',         location.href);
+    const canonUrl = location.origin + location.pathname.replace(/\/?$/, '/');
+    set('meta[property="og:url"]', canonUrl);
+    const canon = document.querySelector('link[rel="canonical"]');
+    if (canon) canon.href = canonUrl;
     set('meta[name="twitter:title"]',      fullTitle);
     set('meta[name="twitter:description"]',description || '');
     const ldArticle = document.getElementById('ld-article');
