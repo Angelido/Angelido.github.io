@@ -1496,7 +1496,7 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
 
     // — build page (H8.3: statement + btns outside rs-head; H11.1: home-top grid) —
     app.innerHTML = `
-      <div class="home-top">
+      <div class="home-top page-home">
         <div class="home-id">
           <div class="rs-head">
             <img class="rs-head-photo" src="assets/img/avatar.webp"
