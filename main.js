@@ -2454,6 +2454,62 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
       </div>
     ` : '';
 
+    // Share + cite (19/12/2026): "Copy link" button and optional "Cite this post" box.
+    // p.cite = { publication: "<id in publications>" }  or
+    // p.cite = { repo: { title, authors, year, url, version? } }
+    const shareLbl  = isIt ? 'Copia link' : 'Copy link';
+    const copiedLbl = isIt ? 'Copiato!' : 'Copied!';
+    const copyLbl   = isIt ? 'Copia' : 'Copy';
+    let citeHTML = '';
+    if (p.cite) {
+      let intro = '', apa = '', bib = '';
+      if (p.cite.publication) {
+        const pub = (state.data.publications || []).find(x => x.id === p.cite.publication);
+        if (pub) {
+          const link = `<a class="inline-link" href="/research/${encodeURIComponent(pub.id)}">${esc(pub.title || '')}</a>`;
+          intro = isIt
+            ? `Questo post riprende una sezione dell'articolo ${link}. Per citarlo, cita l'articolo:`
+            : `This post is based on a section of the paper ${link}. To cite it, please cite the paper:`;
+          apa = buildAPA(pub);
+          bib = buildBibtex(pub);
+        }
+      } else if (p.cite.repo && p.cite.repo.url) {
+        const r = p.cite.repo;
+        const link = `<a class="inline-link" href="${escAttr(r.url)}" target="_blank" rel="noopener">${esc(r.title || r.url)}</a>`;
+        intro = isIt
+          ? `Questo post presenta il software ${link}. Per citarlo, cita il software:`
+          : `This post presents the software ${link}. To cite it, please cite the software:`;
+        const key = `${String(r.authors || 'software').split(',')[0].trim().split(' ').pop().toLowerCase()}${r.year || ''}`;
+        apa = `${r.authors || ''} (${r.year || ''}). ${r.title || ''}${r.version ? ` (Version ${r.version})` : ''} [Computer software]. ${r.url}`.trim();
+        const fields = [`  title={${r.title || ''}}`, `  author={${r.authors || ''}}`, `  year={${r.year || ''}}`, `  url={${r.url}}`];
+        if (r.version) fields.push(`  version={${r.version}}`);
+        bib = r.bibtex || `@software{${key},\n${fields.join(',\n')}\n}`;
+      }
+      if (apa) {
+        citeHTML = `
+        <section class="rs-sec post-cite">
+          <div class="rs-sec-header"><h2>${isIt ? 'Cita' : 'Cite'}</h2></div>
+          <p class="post-cite-intro">${intro}</p>
+          <div class="rs-pub-detail-cite">
+            <div class="rs-pub-cite-block">
+              <div class="rs-pub-cite-header">
+                <div class="rs-pub-cite-label">APA</div>
+                <button class="rs-btn rs-btn--sm rs-btn--act rs-pub-cite-copy" data-copy-id="pc-apa" type="button">${copyLbl}</button>
+              </div>
+              <div class="rs-pub-cite-text" id="pc-apa">${esc(apa)}</div>
+            </div>
+            <div class="rs-pub-cite-block">
+              <div class="rs-pub-cite-header">
+                <div class="rs-pub-cite-label">BibTeX</div>
+                <button class="rs-btn rs-btn--sm rs-btn--act rs-pub-cite-copy" data-copy-id="pc-bibtex" type="button">${copyLbl}</button>
+              </div>
+              <pre class="rs-pub-cite-pre" id="pc-bibtex">${esc(bib)}</pre>
+            </div>
+          </div>
+        </section>`;
+      }
+    }
+
     const backLbl = isIt ? '← Post' : '← Posts';
 
     app.innerHTML = `
@@ -2510,10 +2566,20 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
 
         ${refsHtml}
 
+        ${citeHTML}
+
         ${relatedHTML}
 
         <div class="post-page-footer">
           <a href="/posts" class="rs-back-link">${backLbl}</a>
+          <div class="post-page-actions">
+          <button class="post-print-btn" id="postShareBtn" type="button">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" width="15" height="15">
+              <path d="M6.5 9.5l3-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              <path d="M7.5 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M8.5 11.5l-1 1A2.5 2.5 0 0 1 4 9l1-1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+            <span class="post-share-label">${shareLbl}</span>
+          </button>
           ${isPrintable ? `
           <button class="post-print-btn" id="postPrintBtn" aria-label="${printLabel}">
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" width="15" height="15">
@@ -2525,6 +2591,7 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
             ${printLabel}
           </button>
           ` : ''}
+          </div>
         </div>
       </div>
     </section>
@@ -2540,6 +2607,28 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
       setupPostTOC(app);
     }
     setupCopyLinks(bodyEl, isIt);
+    const _copy = async (text) => {
+      try {
+        if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return; }
+      } catch (_) { /* fall back below */ }
+      const ta = Object.assign(document.createElement('textarea'), { value: text });
+      Object.assign(ta.style, { position: 'fixed', top: '-1000px', opacity: '0' });
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      if (!ok) throw new Error('copy failed');
+    };
+    const _flash = (el, txt) => { const orig = el.textContent; el.textContent = txt; setTimeout(() => { el.textContent = orig; }, 1800); };
+    const _shareBtn = app.querySelector('#postShareBtn');
+    _shareBtn?.addEventListener('click', async () => {
+      const url = location.origin + '/posts/' + encodeURIComponent(p.id) + '/';
+      try { await _copy(url); _flash(_shareBtn.querySelector('.post-share-label'), copiedLbl); } catch (_) {}
+    });
+    app.querySelectorAll('.post-cite [data-copy-id]').forEach(btn => btn.addEventListener('click', async () => {
+      const el = document.getElementById(btn.dataset.copyId);
+      if (!el) return;
+      try { await _copy(el.textContent); _flash(btn, copiedLbl); } catch (_) {}
+    }));
     if (isPrintable) {
       const printBtn = app.querySelector('#postPrintBtn');
       if (printBtn) {

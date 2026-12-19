@@ -52,7 +52,16 @@
     "content": "posts/bentley_mcilroy.it.md",
     "showToc": true,
     "printable": true,
-    "readMins": 19
+    "readMins": 19,
+    "cite": {
+      "repo": {
+        "title": "Bentley–McIlroy Compressor (C++ Implementation)",
+        "authors": "Nardone, A.",
+        "year": 2026,
+        "url": "https://github.com/Angelido/bentley_mcilroy",
+        "bibtex": "@software{nardone_bentley_mcilroy_2026,\n  author = {Nardone, Angelo},\n  title = {Bentley–McIlroy Compressor (C++ Implementation)},\n  year = {2026},\n  url = {https://github.com/Angelido/bentley_mcilroy}\n}"
+      }
+    }
   },
   {
     "id": "lipari-school-2026",

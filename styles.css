@@ -4047,3 +4047,17 @@ html[data-theme="dark"] mark{
 .brand-logo--dark{ display:none; }
 html[data-theme="dark"] .brand-logo--light{ display:none; }
 html[data-theme="dark"] .brand-logo--dark{ display:block; }
+
+/* Post: share button + "Cite this post" box (19/12/2026) */
+.post-page-actions{
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.post-cite{
+  margin-top: 2rem;
+}
+.post-cite-intro{
+  margin: 0 0 1rem;
+  line-height: 1.6;
+}
