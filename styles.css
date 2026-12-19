@@ -174,13 +174,6 @@ img{
 .space-between{ justify-content:space-between; }
 
 .grid{ display:grid; gap:1rem; }
-.grid-3{ grid-template-columns:repeat(3,minmax(0,1fr)); }
-
-.two-col{
-  display:grid;
-  grid-template-columns:1.2fr .8fr;
-  gap:2rem;
-}
 
 /* =========================================================
    6) GENERIC UI COMPONENTS
@@ -224,58 +217,6 @@ img{
   background:transparent;
 }
 
-/* Expedu accordion — matches research-section style */
-details.expedu-panel > summary { list-style: none; }
-details.expedu-panel > summary::-webkit-details-marker { display: none; }
-
-details.expedu-panel > summary.expedu-panel-head {
-  display: flex;
-  align-items: center;
-  gap: .6rem;
-  margin: 0 0 1rem;
-  padding: .35rem 0 .35rem .75rem;
-  border-left: 3px solid var(--brand);
-  cursor: pointer;
-  user-select: none;
-}
-
-.expedu-panel-head h2 {
-  margin: 0;
-  font-size: .9rem;
-  font-weight: 600;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-details.expedu-panel > summary.expedu-panel-head::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: rgba(0,0,0,.12);
-  order: 1;
-}
-
-html[data-theme="dark"] details.expedu-panel > summary.expedu-panel-head::after {
-  background: rgba(255,255,255,.18);
-}
-
-details.expedu-panel > summary .section-toggle {
-  order: 2;
-  font-size: .85rem;
-  flex-shrink: 0;
-  color: var(--muted);
-}
-
-details.expedu-panel > summary .section-toggle::before {
-  content: '›';
-  display: inline-block;
-  transition: transform .2s ease;
-}
-
-details[open].expedu-panel > summary .section-toggle::before {
-  transform: rotate(90deg);
-}
 
 html[data-theme="light"] .btn-outline{
   color: var(--brand);
@@ -307,60 +248,6 @@ html[data-theme="light"] .btn-outline:hover{
   box-shadow:var(--shadow);
 }
 
-/* Research accordion — details/summary */
-details.research-section {
-  margin-bottom: 1.5rem;
-}
-
-details.research-section > summary { list-style: none; }
-details.research-section > summary::-webkit-details-marker { display: none; }
-
-details.research-section > summary {
-  display: flex;
-  align-items: center;
-  gap: .6rem;
-  margin: 0 0 1rem;
-  padding: .35rem 0 .35rem .75rem;
-  border-left: 3px solid var(--brand);
-  font-size: .9rem;
-  font-weight: 600;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  color: var(--muted);
-  cursor: pointer;
-  user-select: none;
-  background: none;
-}
-
-details.research-section > summary::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: rgba(0,0,0,.12);
-  order: 1;
-}
-
-html[data-theme="dark"] details.research-section > summary::after {
-  background: rgba(255,255,255,.18);
-}
-
-details.research-section > summary .section-toggle {
-  order: 2;
-  font-size: .85rem;
-  flex-shrink: 0;
-  color: var(--muted);
-}
-
-details.research-section > summary .section-toggle::before {
-  content: '›';
-  display: inline-block;
-  transition: transform .2s ease;
-}
-
-details[open].research-section > summary .section-toggle::before {
-  transform: rotate(90deg);
-}
-
 
 /* Text input */
 .input{
@@ -384,10 +271,6 @@ details[open].research-section > summary .section-toggle::before {
 /* =========================================================
    7) TYPOGRAPHY & GENERIC SECTIONS
 ========================================================= */
-.hero{ padding:4.5rem 0 3rem; }
-.hero h1{ font-size:clamp(2.2rem,2.5vw,3rem); line-height:1.15; margin:.2rem 0; }
-
-.kicker{ color:var(--muted); font-size:1rem; }
 .section{ margin:2.2rem 0; }
 
 /* ===== Page titles spacing (STANDARD) ===== */
@@ -491,27 +374,6 @@ html[data-theme="dark"] .markdown-body figure img{
 ========================================================= */
 .list{ display:grid; gap:.9rem; }
 
-.timeline{ position:relative; }
-.timeline::before{
-  content:"";
-  position:absolute;
-  left:.5rem;
-  top:0;
-  bottom:0;
-  width:2px;
-  background:rgba(255,255,255,.15);
-}
-
-.tl-item{ position:relative; padding-left:2rem; }
-.tl-dot{
-  position:absolute;
-  left:.2rem;
-  top:.4rem;
-  width:.7rem;
-  height:.7rem;
-  border-radius:50%;
-  background:var(--brand);
-}
 
 .pub-card{
   display:grid;
@@ -522,29 +384,12 @@ html[data-theme="dark"] .markdown-body figure img{
 }
 
 .pub-meta{ color:var(--muted); font-size:.98rem; }
-.pub-meta--venue{ font-size:.88rem; font-style:italic; }
 .pub-review-badge{ font-size:.78rem; font-weight:600; letter-spacing:.02em; }
 .pub-review-badge--peer   { color:#1a7f37; }
 .pub-review-badge--preprint{ color:#9a6700; }
 html[data-theme="dark"] .pub-review-badge--peer    { color:#3fb950; }
 html[data-theme="dark"] .pub-review-badge--preprint{ color:#d29922; }
 
-/* BibTeX collapsible toggle */
-.bibtex-details > summary { list-style: none; cursor: pointer; user-select: none; display: inline-flex; align-items: center; gap: .3rem; }
-.bibtex-details > summary::-webkit-details-marker { display: none; }
-.bibtex-caret::before { content: '›'; display: inline-block; transition: transform .2s ease; }
-.bibtex-details[open] > summary .bibtex-caret::before { transform: rotate(90deg); }
-/* Tighter margin when code-block is inside a pub card */
-.code-block.bibtex-code-block { margin: .55rem 0 0; }
-
-/* Per-publication expand/collapse */
-.pub-details > summary { list-style: none; cursor: pointer; user-select: none; display: flex; align-items: flex-start; gap: .5rem; }
-.pub-details > summary::-webkit-details-marker { display: none; }
-.pub-summary-body { flex: 1; }
-.pub-toggle { flex-shrink: 0; color: var(--muted); margin-top: .2rem; font-size: .9rem; }
-.pub-toggle::before { content: '›'; display: inline-block; transition: transform .2s ease; }
-.pub-details[open] > summary .pub-toggle::before { transform: rotate(90deg); }
-.pub-expanded { margin-top: .5rem; padding-top: .2rem; }
 
 .toolbar{
   display:flex;
@@ -554,11 +399,6 @@ html[data-theme="dark"] .pub-review-badge--preprint{ color:#d29922; }
   margin:.6rem 0;
 }
 
-/* Spacing utilities (replaces inline style="margin-top:...") */
-.mt-xs { margin-top: .2rem; }
-.mt-sm { margin-top: .25rem; }
-.mt-md { margin-top: .35rem; }
-.mt-lg { margin-top: .45rem; }
 
 /* =========================================================
    9) SITE CHROME (header/footer/topbar/nav)
@@ -566,18 +406,6 @@ html[data-theme="dark"] .pub-review-badge--preprint{ color:#d29922; }
    Global UI that appears across pages.
 ========================================================= */
 
-/* --- Sticky header wrapper (if used) --- */
-.site-header{
-  position:sticky;
-  top:0;
-  z-index:40;
-  background:var(--bg);
-  border-bottom:1px solid rgba(15,23,42,.06);
-  backdrop-filter:blur(4px);
-}
-html[data-theme="dark"] .site-header{
-  border-bottom-color:rgba(255,255,255,.08);
-}
 
 /* =========================================================
    FOOTER – single line, centered, aligned
@@ -951,15 +779,6 @@ html[data-theme="dark"] .topbar-btn:hover{
   background: rgba(255,255,255,.08);
 }
 
-.lang-btn .chevron{
-  opacity:.6;
-  transition: transform .18s ease;
-}
-
-.lang-btn[aria-expanded="true"] .chevron{
-  transform: rotate(180deg);
-}
-
 
 .theme-btn{
   border:none;
@@ -1164,13 +983,6 @@ html[data-theme="dark"] .sunmoon .cutout{ cx:14px; cy:10px; r:9px; }
 /* =========================================================
    13) SOCIAL BUTTONS (generic)
 ========================================================= */
-.social-row{
-  display:flex;
-  justify-content:center;
-  gap:.7rem;
-  margin-top:1rem;
-  margin-bottom:1.8rem;
-}
 
 .icon-btn{
   width:42px;
@@ -1208,56 +1020,6 @@ html[data-theme="dark"] .icon-btn:hover{
   background:#f2f2f2;
 }
 
-.icon-text{
-  font-size:.9rem;
-  font-weight:700;
-  text-transform:uppercase;
-  letter-spacing:.06em;
-}
-
-/* “Wide” variant used in some layouts */
-.icon-btn--wide{
-  width:100%;
-  height:42px;
-  border-radius:999px;
-  justify-content:flex-start;
-  align-items:center;
-  gap:.6rem;
-  padding:0 .85rem 0 .55rem;
-  text-decoration:none;
-}
-
-.icon-btn--wide img{
-  width:18px;
-  height:18px;
-  flex:0 0 auto;
-}
-
-.icon-label{
-  display:inline-block;
-  font-size:.92rem;
-  font-weight:600;
-  color:var(--text);
-  line-height:1;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-}
-
-.social-item{
-  display:flex;
-  align-items:center;
-  gap:.7rem;
-}
-
-.social-text{
-  font-size:.92rem;
-  font-weight:600;
-  color:var(--text);
-  text-decoration:none;
-  white-space:nowrap;
-}
-.social-text:hover{ text-decoration:underline; }
 
 /* =========================================================
    14) PAGE: CV
@@ -1373,311 +1135,7 @@ html[data-theme="dark"] .rs-cv-type-bsc { color: #d29922; border-color: rgba(210
    New layout uses shared .rs-* components.
 ========================================================= */
 
-/* =========================================================
-  17) PAGE: EDUCATION & EXPERIENCE (split modern layout)
-========================================================= */
 
-.page-head{
-  margin-bottom: 1rem;
-}
-
-.page-subtitle{
-  margin-top: .35rem;
-  color: var(--muted);
-  max-width: 70ch;
-}
-
-/* Education structured fields */
-
-.edu-spec{
-  margin-top: .35rem;
-  font-size: .95rem;
-  line-height: 1.45;
-  font-style: italic;
-  color: var(--muted);
-}
-
-.edu-line{
-  margin-top: .3rem;
-  font-size: .95rem;
-  line-height: 1.45;
-}
-
-.edu-label{
-  font-weight: 600;
-  margin-right: .25rem;
-  color: var(--text);
-}
-
-.edu-description{
-  margin-top: .35rem;
-  font-size: .95rem;
-  line-height: 1.55;
-}
-
-.edu-desc-text{
-  color: var(--muted);
-  font-style: italic;
-}
-
-
-.edu-value{
-  color: var(--text);
-}
-
-
-
-/* Research – bullet lists (instead of mini-cards) */
-.research-list{
-  margin: .6rem 0 0;
-  padding-left: 0;
-  list-style: none;
-}
-
-.research-list li{
-  margin: .55rem 0;
-  list-style: none;
-}
-
-.research-list li:not(:last-child) {
-  border-bottom: 1px solid rgba(0,0,0,.10);
-  padding-bottom: 1.1rem;
-}
-html[data-theme="dark"] .research-list li:not(:last-child) {
-  border-bottom-color: rgba(255,255,255,.10);
-}
-
-.research-list a{
-  color: var(--brand);
-  text-decoration: none;
-  font-weight: 600;
-}
-.research-list a:hover{
-  text-decoration: underline;
-}
-
-/* =========================================================
-   19) PAGE: ABOUT ME (image floats inside the text)
-========================================================= */
-
-/* About me in markdown – same side margins as pages */
-.aboutme.markdown-body{
-  max-width: min(1100px, 90vw);
-  margin-inline: auto;
-}
-
-@media (max-width: 520px){
-  .aboutme.markdown-body figure{
-    max-width: 190px;
-    margin-left: auto;
-    margin-right: auto;
-  }
-
-  .aboutme.markdown-body figure img,
-  .aboutme.markdown-body > img{
-    max-width: 190px;
-    width: 100%;
-    margin-left: auto;
-    margin-right: auto;
-  }
-}
-
-/* =========================================================
-   20) PAGE: POSTS
-========================================================= */
-
-.posts-section{
-  max-width: 960px;
-  margin-inline: auto;
-}
-
-.posts-list-header{
-  display: flex;
-  flex-direction: column;
-  gap: .5rem;
-  padding-bottom: .75rem;
-  border-bottom: 1px solid rgba(0,0,0,.10);
-}
-
-html[data-theme="dark"] .posts-list-header{
-  border-bottom-color: rgba(255,255,255,.10);
-}
-
-.posts-list-header-row{
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.posts-count{
-  font-size: .82rem;
-  color: var(--muted);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.posts-filter{
-  display: flex;
-  align-items: center;
-}
-
-/* Collapsible toggle trigger */
-.filter-toggle{
-  display: inline-flex;
-  align-items: center;
-  gap: .38rem;
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--muted);
-  font-size: .88rem;
-  font-weight: 500;
-  padding: 0;
-  line-height: 1;
-  transition: color .14s;
-}
-
-.filter-toggle:hover{
-  color: var(--text);
-}
-
-.filter-toggle-text{
-  font-weight: 600;
-}
-
-.filter-toggle-sep{
-  opacity: .45;
-}
-
-.filter-toggle-value{
-  color: var(--brand);
-  font-weight: 600;
-}
-
-.filter-toggle-chevron{
-  opacity: .55;
-  transition: transform .2s ease;
-  margin-left: .1rem;
-}
-
-.filter-toggle[aria-expanded="true"] .filter-toggle-chevron{
-  transform: rotate(180deg);
-}
-
-/* Tag chips — collapsed by default, animate open */
-.tag-chips{
-  display: flex;
-  flex-wrap: wrap;
-  gap: .35rem;
-  overflow: hidden;
-  max-height: 0;
-  opacity: 0;
-  pointer-events: none;
-  transition: max-height .22s ease, opacity .18s ease;
-}
-
-.tag-chips.is-open{
-  max-height: 200px;
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.tag-chip{
-  padding: .26rem .68rem;
-  border-radius: 999px;
-  border: none;
-  font-size: .8rem;
-  font-weight: 500;
-  cursor: pointer;
-  background: rgba(0,0,0,.07);
-  color: var(--muted);
-  transition: background .14s, color .14s;
-  line-height: 1.4;
-  user-select: none;
-}
-
-.tag-chip:hover{
-  background: rgba(0,0,0,.12);
-  color: var(--text);
-}
-
-.tag-chip--active{
-  background: var(--brand);
-  color: #fff;
-}
-
-html[data-theme="dark"] .tag-chip{
-  background: rgba(255,255,255,.10);
-}
-
-html[data-theme="dark"] .tag-chip:hover{
-  background: rgba(255,255,255,.17);
-}
-
-html[data-theme="dark"] .tag-chip--active{
-  background: var(--brand);
-  color: #fff;
-}
-
-/* Container for the flat list */
-.posts-flat-list {
-  padding-top: 0;
-}
-
-/* Individual post item */
-
-.posts-pagination {
-  display: flex;
-  justify-content: center;
-  margin: 1.5rem 0 2.5rem;
-}
-
-.pagination {
-  display: flex;
-  align-items: center;
-  gap: .3rem;
-}
-
-.pagination-btn {
-  min-width: 2.2rem;
-  height: 2.2rem;
-  padding: 0 .5rem;
-  border: 1px solid rgba(0,0,0,.15);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text);
-  font-size: .9rem;
-  cursor: pointer;
-  transition: background .15s, color .15s, border-color .15s;
-  font-family: inherit;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-html[data-theme="dark"] .pagination-btn {
-  border-color: rgba(255,255,255,.15);
-  color: var(--text);
-}
-
-.pagination-btn:hover:not(:disabled) {
-  background: var(--brand);
-  color: #fff;
-  border-color: var(--brand);
-}
-
-.pagination-btn--active {
-  background: var(--brand);
-  color: #fff;
-  border-color: var(--brand);
-  font-weight: 600;
-  cursor: default;
-}
-
-.pagination-btn:disabled {
-  opacity: .35;
-  cursor: not-allowed;
-}
 
 /* ===== Opened post: full page (NO panel/card) ===== */
 .post-page{
@@ -2229,28 +1687,6 @@ html[data-theme="dark"] .post-page-body code:not(pre code){
   scroll-margin-top: 96px;
 }
 
-/* =========================================================
-   Heading anchors
-========================================================= */
-
-.heading-anchor{
-  margin-left: .4rem;
-  opacity: 0;
-  font-size: .8em;
-  text-decoration: none;
-  color: var(--muted);
-  transition: opacity .15s ease;
-}
-
-.post-page-body h2:hover .heading-anchor,
-.post-page-body h3:hover .heading-anchor{
-  opacity: .6;
-}
-
-.heading-anchor:hover{
-  color: var(--brand);
-  opacity: 1;
-}
 
 .post-page-body ol,
 .markdown-body ol{
@@ -2335,41 +1771,6 @@ html[data-theme="dark"] .post-page-body hr {
   user-select: none;
 }
 
-/* =========================================================
-   Markdown Callouts (notes, warnings, ideas)
-========================================================= */
-
-.callout{
-  margin: 1.5rem 0;
-  padding: .9rem 1rem;
-  border-radius: 10px;
-  border-left: 4px solid var(--brand);
-  background: rgba(0,0,0,.03);
-  font-size: .95rem;
-}
-
-html[data-theme="dark"] .callout{
-  background: rgba(255,255,255,.05);
-}
-
-.callout-title{
-  font-weight: 700;
-  margin-bottom: .3rem;
-}
-
-/* Variants */
-
-.callout.note{
-  border-left-color: var(--brand);
-}
-
-.callout.warning{
-  border-left-color: #e5533d;
-}
-
-.callout.idea{
-  border-left-color: var(--brand);
-}
 
 /* =========================================================
    Example boxes
@@ -2424,7 +1825,8 @@ html[data-theme="dark"] .theorem-block--example{
 }
 html[data-theme="dark"] .theorem-block--example .theorem-label{ color: #d29922; }
 
-/* Principle: neutral box */
+
+/* Principle: neutral box (used by :::principle in posts — restored after H53) */
 .theorem-block--principle{
   border-color: var(--divider);
   background: rgba(15,23,42,.04);
@@ -2667,12 +2069,13 @@ html[data-theme="dark"] .post-references{
   transition: color .15s ease;
 }
 
+  /* restored after H53: class built as post-toc-link--${tag} */
   .post-toc-link--h3{
     padding-left: 1.55rem;
     font-size: .8rem;
   }
 
-  .post-toc-link::before{
+.post-toc-link::before{
     content: "";
     position: absolute;
     left: 0;
@@ -3721,12 +3124,6 @@ html[data-theme="dark"] .res-soft-toggle:hover{ color: #1a1320; }
   border: 1px solid var(--card-border);
 }
 .rs-head-text{ min-width: 0; }
-.rs-head-text h1{
-  font-size: 1.5rem;
-  font-weight: 600;
-  margin: 0 0 .15rem;
-  color: var(--text);
-}
 .rs-head-text h1 small{
   display: block;
   font-size: .82rem;
@@ -3790,7 +3187,6 @@ a.rs-row-item--link{
   color: var(--text);
 }
 a.rs-row-item--link .rs-row{ cursor: pointer; }
-.rs-row-tags{ margin-top: .3rem; display: flex; flex-wrap: wrap; gap: .3rem; }
 
 /* =========================================================
    rs-head-btns  —  social/link buttons row   (H2)
@@ -4092,13 +3488,6 @@ html[data-theme="dark"] .rs-pick-stars-fg{ color: #d29922; }
   flex-shrink: 0;
   display: block;
   align-self: start;
-}
-.rs-pick-row-main{
-  display: flex;
-  gap: .7rem;
-  align-items: flex-start;
-  flex: 1;
-  min-width: 0;
 }
 .rs-pick-row-text{
   display: flex;
