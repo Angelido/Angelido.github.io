@@ -54,7 +54,7 @@ const safeJson = (obj) => JSON.stringify(obj, null, 2)
  */
 function buildPage(title, desc, path, ogImage = null, jsonLd = null) {
   const canonUrl  = `${BASE}/${path ? path + '/' : ''}`;
-  const fullTitle = title ? `${title} — Angelo Nardone` : 'Angelo Nardone';
+  const fullTitle = title ? `Angelo Nardone - ${title}` : 'Angelo Nardone';
   const imgUrl    = ogImage ? encodeURI(ogImage) : `${BASE}/assets/img/og-image.jpg`;
   const hasCustomImg = Boolean(ogImage);
 

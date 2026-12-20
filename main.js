@@ -939,7 +939,7 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
   ========================================================== */
   function setPageMeta(title, description) {
     const siteName = 'Angelo Nardone';
-    const fullTitle = title ? `${title} — ${siteName}` : siteName;
+    const fullTitle = title ? `${siteName} - ${title}` : siteName;
     document.title = fullTitle;
     const set = (sel, val) => { const el = document.querySelector(sel); if (el) el.setAttribute('content', val); };
     set('meta[name="description"]',        description || '');
