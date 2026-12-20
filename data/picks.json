@@ -51,6 +51,19 @@
       },
       "cover": "assets/picks/albums/2026-12-14.webp",
       "rating": 7.5
+    },
+    {
+      "week": "2026-12-21",
+      "title": "What's In Between",
+      "artist": "Radio Free Alice",
+      "artistUrl": "https://en.wikipedia.org/wiki/Radio_Free_Alice",
+      "year": 2026,
+      "note": {
+        "en": "The Australian band's debut studio album: almost every track hits the mark.",
+        "it": "Il primo album in studio della band australiana: quasi tutti i pezzi vanno a segno."
+      },
+      "cover": "assets/picks/albums/2026-12-21.webp",
+      "rating": 8.5
     }
   ],
   "books": [
@@ -114,6 +127,19 @@
       },
       "cover": "assets/picks/books/2026-12-14.webp",
       "rating": 10
+    },
+    {
+      "week": "2026-12-21",
+      "title": "Piranesi",
+      "author": "Susanna Clarke",
+      "authorUrl": "https://en.wikipedia.org/wiki/Susanna_Clarke",
+      "year": 2020,
+      "note": {
+        "en": "A smooth, flowing read that carries you into a world of statues, endless halls and tides.",
+        "it": "Una lettura scorrevole che ti trasporta in un mondo fatto di statue, saloni infiniti e maree."
+      },
+      "cover": "assets/picks/books/2026-12-21.webp",
+      "rating": 8
     }
   ]
 }
