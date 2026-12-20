@@ -37,7 +37,21 @@
   {
     "id": "arxiv",
     "label": "arXiv",
-    "href": "https://arxiv.org/search/?searchtype=author&query=Nardone%2C+Angelo",
+    "href": "https://arxiv.org/a/nardone_a_1",
+    "icon": "",
+    "newTab": true
+  },
+  {
+    "id": "dblp",
+    "label": "DBLP",
+    "href": "https://dblp.org/pid/419/8400.html",
+    "icon": "",
+    "newTab": true
+  },
+  {
+    "id": "semanticscholar",
+    "label": "Semantic Scholar",
+    "href": "https://www.semanticscholar.org/author/Angelo-Nardone/2453888479",
     "icon": "",
     "newTab": true
   }

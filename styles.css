@@ -2761,14 +2761,14 @@ html[data-theme="dark"] .rs-chip{
   line-height: 1.4;
 }
 /* C24: generic hover only for unstyled buttons; colored variants override below */
-.rs-btn:not(.rs-btn--doc):not(.rs-btn--code):not(.rs-btn--event):not(.rs-btn--act):hover{
+.rs-btn:not(.rs-btn--doc):not(.rs-btn--code):not(.rs-btn--event):not(.rs-btn--act):not([class*="rs-btn--p-"]):hover{
   border-color: rgba(15,23,42,.4);
   background: rgba(15,23,42,.04);
 }
 html[data-theme="dark"] .rs-btn{
   border-color: rgba(255,255,255,.18);
 }
-html[data-theme="dark"] .rs-btn:not(.rs-btn--doc):not(.rs-btn--code):not(.rs-btn--event):not(.rs-btn--act):hover{
+html[data-theme="dark"] .rs-btn:not(.rs-btn--doc):not(.rs-btn--code):not(.rs-btn--event):not(.rs-btn--act):not([class*="rs-btn--p-"]):hover{
   border-color: rgba(255,255,255,.4);
   background: rgba(255,255,255,.05);
 }
@@ -4060,4 +4060,31 @@ html[data-theme="dark"] .brand-logo--dark{ display:block; }
 .post-cite-intro{
   margin: 0 0 1rem;
   line-height: 1.6;
+}
+
+/* Profile buttons in each site's own colour; CV in the logo's navy (same outlined format as the other buttons) */
+html[data-theme="light"] .rs-btn--p-scholar{ --pc:#1a62d6; --pc-rgb:26,98,214; --pc-on:#fff; }
+html[data-theme="dark"] .rs-btn--p-scholar{ --pc:#8ab4f8; --pc-rgb:138,180,248; --pc-on:#1b1a18; }
+html[data-theme="light"] .rs-btn--p-semanticscholar{ --pc:#8a6d00; --pc-rgb:248,201,31; --pc-on:#fff; }
+html[data-theme="light"] .rs-btn--p-cv{ --pc:#1f3a5f; --pc-rgb:31,58,95; --pc-on:#fff; }
+html[data-theme="dark"] .rs-btn--p-cv{ --pc:#c9d6e3; --pc-rgb:201,214,227; --pc-on:#1b1a18; }
+html[data-theme="dark"] .rs-btn--p-semanticscholar{ --pc:#f0c93a; --pc-rgb:240,201,58; --pc-on:#1b1a18; }
+html[data-theme="light"] .rs-btn--p-dblp{ --pc:#4a5b6c; --pc-rgb:74,91,108; --pc-on:#fff; }
+html[data-theme="dark"] .rs-btn--p-dblp{ --pc:#a9b8c7; --pc-rgb:169,184,199; --pc-on:#1b1a18; }
+html[data-theme="light"] .rs-btn--p-orcid{ --pc:#567312; --pc-rgb:86,115,18; --pc-on:#fff; }
+html[data-theme="dark"] .rs-btn--p-orcid{ --pc:#b6d85a; --pc-rgb:182,216,90; --pc-on:#1b1a18; }
+html[data-theme="light"] .rs-btn--p-arxiv{ --pc:#b31b1b; --pc-rgb:179,27,27; --pc-on:#fff; }
+html[data-theme="dark"] .rs-btn--p-arxiv{ --pc:#f08585; --pc-rgb:240,133,133; --pc-on:#1b1a18; }
+html[data-theme="light"] .rs-btn--p-linkedin{ --pc:#0a66c2; --pc-rgb:10,102,194; --pc-on:#fff; }
+html[data-theme="dark"] .rs-btn--p-linkedin{ --pc:#6fb3f5; --pc-rgb:111,179,245; --pc-on:#1b1a18; }
+html .rs-btn[class*="rs-btn--p-"]{
+  background: rgba(var(--pc-rgb),.08);
+  border-color: rgba(var(--pc-rgb),.42);
+  color: var(--pc);
+}
+html[data-theme="dark"] .rs-btn[class*="rs-btn--p-"]{ background: rgba(var(--pc-rgb),.10); }
+html .rs-btn[class*="rs-btn--p-"]:hover, html .rs-btn[class*="rs-btn--p-"]:focus-visible{
+  background: var(--pc);
+  border-color: var(--pc);
+  color: var(--pc-on);
 }

@@ -1421,13 +1421,15 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
     const latestBook   = (picks?.books  || []).slice().sort((a, b) => (b.week||'').localeCompare(a.week||''))[0] || null;
 
     // — social buttons —
-    const SOCIAL_ORDER = ['cv', 'scholar', 'arxiv', 'orcid', 'linkedin', 'github', 'email'];
-    const SOCIAL_CLASS = { cv:' rs-btn--doc', scholar:' rs-btn--doc', arxiv:' rs-btn--doc',
-                           orcid:' rs-btn--doc', linkedin:' rs-btn--doc', github:' rs-btn--code', email:' rs-btn--act' };
+    const SOCIAL_ORDER = ['cv', 'scholar', 'semanticscholar', 'arxiv', 'orcid', 'linkedin', 'github', 'email'];
+    // CV in the logo's navy; profiles in their own site's colour (rs-btn--p-*); GitHub/Email unchanged
+    const SOCIAL_CLASS = { cv:' rs-btn--p-cv', scholar:' rs-btn--p-scholar', semanticscholar:' rs-btn--p-semanticscholar',
+                           arxiv:' rs-btn--p-arxiv', orcid:' rs-btn--p-orcid', linkedin:' rs-btn--p-linkedin',
+                           github:' rs-btn--code', email:' rs-btn--act' };
     const socialMap = {};
     (social || []).forEach(s => { socialMap[s.id] = s; });
     const socialBtns = SOCIAL_ORDER.map(id => {
-      if (id === 'cv') return `<a class="rs-btn rs-btn--doc" href="/cv">CV</a>`;
+      if (id === 'cv') return `<a class="rs-btn rs-btn--p-cv" href="/cv">CV</a>`;
       const s = socialMap[id];
       if (!s) return '';
       const target = s.newTab ? ' target="_blank" rel="noopener"' : '';
@@ -2046,10 +2048,10 @@ function fixSept(s) { return s.replace('Sept', 'Sep'); }
     const deptHtml = renderInlineMD(profile.department || '');
 
     // profile buttons: 5 specific entries in fixed order
-    const PROFILE_ORDER     = ['orcid', 'scholar', 'arxiv', 'github', 'linkedin'];
+    const PROFILE_ORDER     = ['orcid', 'scholar', 'semanticscholar', 'dblp', 'arxiv', 'github', 'linkedin'];
     const PROFILE_BTN_CLASS = {
-      orcid: 'rs-btn--doc', scholar: 'rs-btn--doc', arxiv: 'rs-btn--doc',
-      github: 'rs-btn--code', linkedin: 'rs-btn--event',
+      orcid: 'rs-btn--p-orcid', scholar: 'rs-btn--p-scholar', semanticscholar: 'rs-btn--p-semanticscholar',
+      dblp: 'rs-btn--p-dblp', arxiv: 'rs-btn--p-arxiv', github: 'rs-btn--code', linkedin: 'rs-btn--p-linkedin',
     };
     const profileBtns = PROFILE_ORDER.map(id => {
       const item = social.find(s => s.id === id);
