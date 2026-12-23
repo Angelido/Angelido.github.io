@@ -1,6 +1,16 @@
 [
   {
     "type": "Teaching Tutor",
+    "title": "Teaching Tutor – Algorithms and Data Structures",
+    "company": "University of Pisa, Department of Mathematics",
+    "city": "Pisa, Italy",
+    "from": "2027-02",
+    "to": "2027-06",
+    "topic": "Algorithms and Data Structures",
+    "description": "Teaching support (20 hours) for the course Algorithms and Data Structures (039AA) of the Bachelor's and Master's degrees in Mathematics, taught by Prof. Grossi, in the second semester of academic year 2026/27: guided exercise sessions and support for students' individual and group study."
+  },
+  {
+    "type": "Teaching Tutor",
     "title": "Teaching Tutor – Algorithms",
     "company": "University of Pisa, Department of Computer Science",
     "city": "Pisa, Italy",

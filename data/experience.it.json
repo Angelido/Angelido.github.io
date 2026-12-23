@@ -1,5 +1,15 @@
 [
-    {
+  {
+    "type": "Tutor Didattico",
+    "title": "Tutor Didattico – Algoritmi e strutture dati",
+    "company": "Università di Pisa, Dipartimento di Matematica",
+    "city": "Pisa, Italia",
+    "from": "2027-02",
+    "to": "2027-06",
+    "topic": "Algoritmi e strutture dati",
+    "description": "Attività di tutorato didattico (20 ore) per il corso di Algoritmi e strutture dati (039AA) delle lauree triennale e magistrale in Matematica, docente Prof. Grossi, nel secondo semestre dell'anno accademico 2026/27: esercitazioni guidate e supporto allo studio individuale e di gruppo degli studenti."
+  },
+  {
     "type": "Tutor Didattico",
     "title": "Tutor Didattico – Algoritmi",
     "company": "Università di Pisa, Dipartimento di Informatica",
