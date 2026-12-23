@@ -4712,4 +4712,7 @@ li { margin-bottom: .15em; }
   }
 
   boot();
+
+  // Seasonal snow (temporary): to remove it, delete these lines and assets/snow/
+  document.head.appendChild(Object.assign(document.createElement('script'), { src: 'assets/snow/snow.js' }));
 })();
