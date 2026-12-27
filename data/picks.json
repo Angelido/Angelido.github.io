@@ -64,6 +64,19 @@
       },
       "cover": "assets/picks/albums/2026-12-21.webp",
       "rating": 8.5
+    },
+    {
+      "week": "2026-12-28",
+      "title": "Fallen Empires",
+      "artist": "Snow Patrol",
+      "artistUrl": "https://en.wikipedia.org/wiki/Snow_Patrol",
+      "year": 2011,
+      "note": {
+        "en": "For me, the band's best album, with a real gem in \"Called Out in the Dark\".",
+        "it": "Per me il miglior album della band, con una vera perla: «Called Out in the Dark»."
+      },
+      "cover": "assets/picks/albums/2026-12-28.webp",
+      "rating": 7.5
     }
   ],
   "books": [
@@ -140,6 +153,22 @@
       },
       "cover": "assets/picks/books/2026-12-21.webp",
       "rating": 8
+    },
+    {
+      "week": "2026-12-28",
+      "title": {
+        "en": "Letters from Father Christmas",
+        "it": "Lettere da Babbo Natale"
+      },
+      "author": "J. R. R. Tolkien",
+      "authorUrl": "https://en.wikipedia.org/wiki/J._R._R._Tolkien",
+      "year": 1976,
+      "note": {
+        "en": "Not Tolkien's finest work, of course, but perfect for the Christmas mood: a lovely idea, the letters he wrote for his children.",
+        "it": "Non è certo l'opera migliore di Tolkien, ma è perfetta per l'atmosfera natalizia: adorabile l'idea delle lettere scritte per i suoi bambini."
+      },
+      "cover": "assets/picks/books/2026-12-28.webp",
+      "rating": 7
     }
   ]
 }
